@@ -18,6 +18,7 @@
     "desktop:build:mac": "node scripts/desktop-build.mjs --mac",
     "desktop:build:win": "node scripts/desktop-build.mjs --win",
     "desktop:build:linux": "node scripts/desktop-build.mjs --linux",
+    "mobile:build:node": "node scripts/mobile-node-build.mjs",
     "test:unit": "vitest run tests/unit",
     "test:components": "vitest run tests/components",
     "test": "vitest run",
