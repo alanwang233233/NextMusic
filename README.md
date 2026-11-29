@@ -1,10 +1,23 @@
-# NextMusic
+# 🎵 NextMusic
 
-基于网易云音乐的纯客户端音乐播放器：**Web（SPA）与桌面版（Electron，Windows / macOS / Linux）双形态**。无自建后端——Web 版直连自部署的主 NeteaseCloudMusicApi 兼容接口，桌面版内置本地运行 api-enhanced 服务；登录态与播放降级全部在客户端处理。
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](https://www.gnu.org/licenses/agpl-3.0.html)
+[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-C20C0C)](https://github.com/alanwang233233/NextMusic/releases)
+[![Vue 3](https://img.shields.io/badge/Vue-3-42B883)](https://vuejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6)](https://www.typescriptlang.org)
+
+基于网易云音乐的纯客户端音乐播放器：**一套代码，覆盖 Web（SPA）、桌面版（Electron：Windows / macOS / Linux）与安卓版（Capacitor）**。无自建后端——Web 版直连自部署的主 NeteaseCloudMusicApi 兼容接口，桌面版与安卓版内置本地运行 api-enhanced 服务；登录态与播放降级全部在客户端处理。
 
 ![Library](Screenshot_index.png)
 
-## 功能特性
+## ✨ 亮点
+
+- 💻 **纯客户端**：无自建后端，Web 版一键部署 Vercel 即用，桌面 / 安卓版开箱即用
+- 🔗 **三端同源**：Web、桌面（Electron）、安卓（Capacitor）共享同一套 SPA 与核心能力
+- ⚡ **播放可靠**：进度 ≥50% 自动预缓存下一曲 + 完整播放降级链，预缓存命中后切歌零网络请求
+- 🔓 **解灰**：对 VIP / 灰色歌曲尝试获取完整音频，API 不支持时自动回退试听片段
+- 💾 **开放下载**：下载不属于写操作，游客 / 虚拟等各登录模式均可使用
+
+## 🎯 功能特性
 
 - **发现**：Banner 轮播、推荐 / 个性化歌单、排行榜、热门歌手
 - **搜索**：热搜榜与搜索建议，支持单曲 / 专辑 / 歌手 / 歌单
@@ -26,10 +39,10 @@
   - 登录态主进程文件持久化（免疫 Windows 下 localStorage 被杀软/权限清空的丢失问题）
   - 三平台分发：macOS dmg+zip、Windows 安装版 + 绿色版免安装、Linux AppImage / deb / rpm / pacman / flatpak / snap
 
-## 技术栈
+## 🧰 技术栈
 Vue 3 + TypeScript + Vite + Pinia + Tailwind CSS；测试使用 Vitest 与 Playwright。
 
-## 快速开始
+## 🚀 快速开始
 
 环境要求：Node.js（本地验证环境为 Node ≥ 22），npm。
 
@@ -44,13 +57,13 @@ cp .env.example .env.local
 npm run dev
 ```
 
-### 环境变量
+### ⚙️ 环境变量
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `VITE_MAIN_API` | 是 | 主 API 地址（构建时注入），例如自部署的 NeteaseCloudMusicApi Enhanced 实例；缺失时运行时直接抛错 |
 
-## 部署到 Vercel
+## ☁️ 部署到 Vercel
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Falanwang233233%2FNextMusic&env=VITE_MAIN_API&envDescription=%E4%B8%BB%20API%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%BE%8B%E5%A6%82%20https%3A%2F%2Fyour-main-api.example.com&project-name=next-music&repository-name=NextMusic)
 
@@ -65,7 +78,7 @@ npm run dev
 
 > 注意：`VITE_MAIN_API` 是构建时变量，修改后需要重新触发部署才会生效。
 
-## 桌面版（Electron）
+## 🖥️ 桌面版（Electron）
 
 从 [Releases](https://github.com/alanwang233233/NextMusic/releases) 下载对应平台安装包（由 GitHub Actions 在 `v*` 标签上自动构建发布：桌面三平台 + 安卓 universal/arm64-v8a/armeabi-v7a）。桌面安装包未签名：macOS 首次打开需右键 →「打开」（或到系统设置放行 Gatekeeper 拦截），Windows 会提示 SmartScreen（点「仍要运行」）。安卓 APK 为 debug 密钥签名（可直接安装；正式发布签名属后续工作）。
 
@@ -88,7 +101,7 @@ npm run desktop:build:linux      # AppImage + deb + rpm + pacman + flatpak + sna
 - 推送 `v*` 标签触发 GitHub Actions 构建并发布 Release（桌面三平台 + 安卓三件套，`.github/workflows/release.yml`）
 - 桌面冒烟测试：`npx playwright test tests/e2e/desktop.smoke.spec.ts`（需先 `npm run build && npm run desktop:build:electron`；`DESKTOP_EXECUTABLE` 指向打包后可执行文件可验证 asar，`DESKTOP_NET_CHECK=1` 需外网）
 
-## 安卓版（Capacitor）
+## 📱 安卓版（Capacitor）
 
 Capacitor WebView 壳复用同一套 SPA，并在应用内嵌 Node.js 运行时（`@choreruiz/capacitor-node-js`，Node 18）本地运行 api-enhanced（监听 `127.0.0.1` 随机端口），架构与桌面版对齐；设置页可覆盖主 API 为远程地址（逃生舱）。纯 Web 版与桌面版流程完全不受影响。
 
@@ -107,7 +120,7 @@ npm run mobile:build
 - Node 18 已 EOL（nodejs-mobile 上游停维护）；架构上已隔离出可替换的运行时边界，后续可切换 NDK 自编译官方 Node
 - `npm run mobile:build` 跑完后 `dist` 为「桌面模式」，跑 Web E2E 前须重新 `npm run build`
 
-## 可用脚本
+## 🧪 可用脚本
 
 | 命令 | 说明 |
 | --- | --- |
@@ -125,7 +138,7 @@ npm run mobile:build
 | `npm run test:visual` | 视觉截图测试（同样依赖最新 `dist`） |
 | `npm run e2e:report` | 查看 Playwright 报告 |
 
-## 架构概览
+## 🗂️ 架构概览
 
 ```
 src/
@@ -143,13 +156,13 @@ scripts/          # 桌面 dev/build 编排与占位图标生成
 .github/workflows/release.yml    # v* 标签触发：桌面三平台 + 安卓三件套打包与 Release 发布
 ```
 
-## 免责声明
+## ⚠️ 免责声明
 
 本项目不是网易云官方项目，使用社区逆向接口，不受网易官方认可，接口随时失效，作者不保证可用或不封号。
-本项目仅供学习交流使用，不存储任何音频文件；请支持正版音乐。使用本项目产生的所有账号风险、法律责任由使用者自行承担.
+本项目仅供学习交流使用，不存储任何音频文件；请支持正版音乐。使用本项目产生的所有账号风险、法律责任由使用者自行承担。
 本项目禁止用于非法用途，使用时请务必遵守对应平台用户协议与版权法规。
 
-## 开源许可
+## 📄 开源许可
 
 本项目基于 AGPL-3.0 license 许可进行开源。
 AGPL-3.0 允许自由使用、修改与分发（包含商业场景），但修改后的衍生作品同样需要以 AGPL-3.0 协议开源。
