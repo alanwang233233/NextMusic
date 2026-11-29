@@ -7,8 +7,8 @@ android {
         applicationId "cn.nextmusic.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 4
+        versionName "1.0.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 发行构建按 ABI 拆分：universal / arm64-v8a / armeabi-v7a（x86_64 仅进 universal 供模拟器）
+    splits {
+        abi {
+            reset()
+            enable true
+            universalApk true
+            include 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
     buildTypes {
         release {
+            // 发行产物用 debug 密钥签名保证可直接安装（正式发布签名属后续工作：
+            // 届时改用 secrets 注入的 release keystore，见 README 安卓节）
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
