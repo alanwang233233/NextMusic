@@ -33,6 +33,8 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@choreruiz/capacitor-node-js": "^1.0.2",
     "@playwright/test": "^1.54.0",
