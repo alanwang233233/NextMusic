@@ -13,14 +13,19 @@ const toast = useToastStore()
 const commit = __APP_COMMIT__
 const repoHost = computed(() => REPO_URL.replace(/^https?:\/\//, ''))
 
-/** 桌面板块（仅 Electron preload 注入桥接时渲染；纯 Web 全部跳过） */
+/** 桥接板块（仅注入桥接时渲染：Electron 桌面 / 安卓内嵌；纯 Web 全部跳过） */
 const isDesktop = getDesktopBridge() !== null
+/** 平台标记：安卓桥显式携带 platform，Electron 桥缺省视为桌面（播放设备为桌面专属能力） */
+const platform = getDesktopBridge()?.platform ?? 'desktop'
 let audioState: ReturnType<typeof useAudioOutput> | null = null
-if (isDesktop) {
+if (isDesktop && platform === 'desktop') {
   audioState = useAudioOutput()
 }
 const audioDevices = computed(() => audioState?.devices.value ?? [])
 const currentDeviceId = computed(() => audioState?.currentId.value ?? 'default')
+const bridgeSectionTitle = platform === 'android' ? '安卓版' : '桌面版'
+const bridgeSectionSubtitle =
+  platform === 'android' ? 'NextMusic 安卓客户端专属设置' : 'NextMusic 桌面客户端专属设置'
 
 function chooseDevice(deviceId: string): void {
   void audioState?.select(deviceId)
@@ -119,12 +124,12 @@ function toggleUnblock(): void {
       </div>
     </section>
 
-    <!-- 桌面版（仅 Electron 环境渲染） -->
+    <!-- 桥接板块（Electron 桌面 / 安卓内嵌环境渲染） -->
     <section v-if="isDesktop" class="mt-8" data-testid="desktop-section">
-      <SectionHeader title="桌面版" subtitle="NextMusic 桌面客户端专属设置" />
+      <SectionHeader :title="bridgeSectionTitle" :subtitle="bridgeSectionSubtitle" />
       <div class="card-surface divide-y divide-zinc-800/70 overflow-hidden">
-        <!-- 播放设备 -->
-        <div class="px-4 py-3">
+        <!-- 播放设备（桌面专属：WebView 无 setSinkId/输出设备枚举） -->
+        <div v-if="platform === 'desktop'" class="px-4 py-3">
           <div class="mb-2 flex items-center gap-1.5 text-sm text-zinc-400">
             <AppIcon name="speaker" :size="15" />
             <span>播放设备</span>

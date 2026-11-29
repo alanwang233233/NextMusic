@@ -14,9 +14,10 @@ vi.mock('@/composables/useAudioOutput', () => ({
   useAudioOutput: vi.fn(),
 }))
 
-function stubBridge(mainApiBase = 'http://127.0.0.1:34567'): void {
+function stubBridge(mainApiBase = 'http://127.0.0.1:34567', platform?: 'desktop' | 'android'): void {
   ;(globalThis as Record<string, unknown>).nextmusicDesktop = {
     mainApiBase,
+    platform,
     setGeneralUnblock: vi.fn().mockResolvedValue(true),
   }
 }
@@ -148,5 +149,26 @@ describe('SettingsView 桌面板块', () => {
     expect(useSettingsStore().generalUnblock).toBe(true)
     await wrapper.find('[data-testid="unblock-toggle"]').trigger('click')
     expect(useSettingsStore().generalUnblock).toBe(false)
+  })
+
+  it('安卓桥（platform=android）：板块渲染主 API 但隐藏播放设备，标题为安卓版', () => {
+    stubBridge('http://127.0.0.1:34567', 'android')
+    stubAudioOutput()
+    const wrapper = mount(SettingsView)
+    const section = wrapper.find('[data-testid="desktop-section"]')
+    expect(section.exists()).toBe(true)
+    expect(section.text()).toContain('主 API')
+    expect(section.text()).toContain('安卓版')
+    expect(section.text()).not.toContain('播放设备')
+    expect(useAudioOutput).not.toHaveBeenCalled()
+  })
+
+  it('桥缺省（无 platform 字段）按桌面处理：标题桌面版且渲染播放设备', () => {
+    stubBridge()
+    stubAudioOutput('abc')
+    const wrapper = mount(SettingsView)
+    const section = wrapper.find('[data-testid="desktop-section"]')
+    expect(section.text()).toContain('桌面版')
+    expect(wrapper.find('[data-testid="audio-device-default"]').exists()).toBe(true)
   })
 })
