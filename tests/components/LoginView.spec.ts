@@ -4,8 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import LoginView from '@/views/LoginView.vue'
 import { useAuthStore } from '@/stores/auth'
 
+const { routerPush, routerReplace, routerBack } = vi.hoisted(() => ({
+  routerPush: vi.fn(),
+  routerReplace: vi.fn(),
+  routerBack: vi.fn(),
+}))
+
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: routerReplace, push: routerPush, back: routerBack }),
   useRoute: () => ({ query: {} }),
 }))
 
@@ -56,6 +62,8 @@ describe('LoginView', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mainApiMock.mockClear()
+    // 还原 vue-router 的 history.state（jsdom 默认为 null，无浏览历史）
+    window.history.replaceState(null, '')
   })
 
   function mountView() {
@@ -153,5 +161,28 @@ describe('LoginView', () => {
     const wrapper = mountView()
     expect(wrapper.find('[data-testid="guest-login"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('游客模式进入')
+  })
+
+  it('左上角渲染返回按钮', () => {
+    const wrapper = mountView()
+    const back = wrapper.find('[data-testid="login-back"]')
+    expect(back.exists()).toBe(true)
+    expect(back.attributes('aria-label')).toBe('返回')
+  })
+
+  it('有浏览历史时点击返回按钮回退上一页', async () => {
+    // vue-router 导航会把来源页写入 history.state.back
+    window.history.replaceState({ back: '/me' }, '')
+    const wrapper = mountView()
+    await wrapper.find('[data-testid="login-back"]').trigger('click')
+    expect(routerBack).toHaveBeenCalledTimes(1)
+    expect(routerReplace).not.toHaveBeenCalled()
+  })
+
+  it('无历史时点击返回按钮兜底回首页', async () => {
+    const wrapper = mountView()
+    await wrapper.find('[data-testid="login-back"]').trigger('click')
+    expect(routerBack).not.toHaveBeenCalled()
+    expect(routerReplace).toHaveBeenCalledWith('/')
   })
 })

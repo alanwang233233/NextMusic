@@ -59,6 +59,17 @@ function afterLogin(message: string) {
   void router.replace(redirectTarget.value)
 }
 
+/* ---------- 返回上一页 ---------- */
+// 直开登录页（无浏览历史）时 router.back() 会原地不动，兜底回首页
+function goBack() {
+  const state = window.history.state as { back?: unknown } | null
+  if (state && typeof state.back === 'string') {
+    router.back()
+  } else {
+    void router.replace(redirectTarget.value)
+  }
+}
+
 /* ---------- 手机登录 ---------- */
 function selectTab(t: Tab) {
   tab.value = t
@@ -228,7 +239,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 px-4 py-10">
+  <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 px-4 py-10">
+    <!-- 返回上一页 -->
+    <button
+      class="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900/70 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+      aria-label="返回"
+      data-testid="login-back"
+      @click="goBack"
+    >
+      <AppIcon name="arrow-left" :size="18" />
+    </button>
     <div class="w-full max-w-md">
       <!-- 品牌区 -->
       <div class="mb-8 text-center">
