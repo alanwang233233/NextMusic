@@ -75,3 +75,15 @@ describe('主 API 地址三级解析', () => {
     expect(http.requireMainApiBase()).toBe('https://mainapi.test')
   })
 })
+
+describe('applyMainApiBase 迟到就绪热更新（仅安卓引导层调用）', () => {
+  it('热更新基址并规范化（去尾斜杠），requireMainApiBase 立即生效', async () => {
+    stubBridge('')
+    vi.stubEnv('VITE_MAIN_API', '')
+    vi.resetModules()
+    const http = await import('@/api/http')
+    http.applyMainApiBase('http://127.0.0.1:34901/')
+    expect(http.MAIN_API_BASE).toBe('http://127.0.0.1:34901')
+    expect(http.requireMainApiBase()).toBe('http://127.0.0.1:34901')
+  })
+})

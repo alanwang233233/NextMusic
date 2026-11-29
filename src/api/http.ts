@@ -62,6 +62,11 @@ export function requireMainApiBase(): string {
   return MAIN_API_BASE
 }
 
+/** 运行期热更新基址（仅安卓引导层的"内嵌 API 迟到就绪"路径调用；桌面/纯 Web 永不调用） */
+export function applyMainApiBase(base: string): void {
+  MAIN_API_BASE = normalizeApiBase(base)
+}
+
 type CookieProvider = () => string | undefined
 
 let cookieProvider: CookieProvider = () => undefined
