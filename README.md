@@ -88,6 +88,25 @@ npm run desktop:build:linux      # AppImage + deb + rpm + pacman + flatpak + sna
 - 推送 `desktop-v*` 标签触发 GitHub Actions 三平台构建并发布 Release（`.github/workflows/desktop.yml`）
 - 桌面冒烟测试：`npx playwright test tests/e2e/desktop.smoke.spec.ts`（需先 `npm run build && npm run desktop:build:electron`；`DESKTOP_EXECUTABLE` 指向打包后可执行文件可验证 asar，`DESKTOP_NET_CHECK=1` 需外网）
 
+## 安卓版（Capacitor）
+
+Capacitor WebView 壳复用同一套 SPA，并在应用内嵌 Node.js 运行时（`@choreruiz/capacitor-node-js`，Node 18）本地运行 api-enhanced（监听 `127.0.0.1` 随机端口），架构与桌面版对齐；设置页可覆盖主 API 为远程地址（逃生舱）。纯 Web 版与桌面版流程完全不受影响。
+
+```bash
+# 环境依赖：JDK 21、Android SDK cmdline-tools（platform-tools / platforms / build-tools），手机开启 USB 调试
+
+# 一键构建 debug APK（强制置空 VITE_MAIN_API → Web 构建 → Node 产物 → cap sync → gradle assembleDebug）
+npm run mobile:build
+# 产物：android/app/build/outputs/apk/debug/app-debug.apk，adb install -r 安装
+```
+
+已知限制：
+
+- 首次启动需把内嵌 Node 依赖树（约 60MB）从 APK 解包到应用数据目录，最长可能 30 秒才出内容，此后启动显著加快；即使解包慢于门限，服务就绪后也会自动热接入，无需重启
+- 锁屏 / 后台播放会中断（前台服务 + MediaSession 为二期目标）
+- Node 18 已 EOL（nodejs-mobile 上游停维护）；架构上已隔离出可替换的运行时边界，后续可切换 NDK 自编译官方 Node
+- `npm run mobile:build` 跑完后 `dist` 为「桌面模式」，跑 Web E2E 前须重新 `npm run build`
+
 ## 可用脚本
 
 | 命令 | 说明 |
@@ -100,6 +119,8 @@ npm run desktop:build:linux      # AppImage + deb + rpm + pacman + flatpak + sna
 | `npm run test:e2e` | Playwright E2E（需先 `npm run build`，跑的是 `vite preview` 服务的 `dist`） |
 | `npm run desktop:dev` | 桌面开发（vite dev server + Electron） |
 | `npm run desktop:build` / `desktop:build:mac\|win\|linux` | 桌面打包（强制置空 `VITE_MAIN_API`，Web 构建 → Electron esbuild → electron-builder） |
+| `npm run mobile:build` | 安卓一键构建 debug APK（强制置空 `VITE_MAIN_API`，Web 构建 → Node 产物 → cap sync → gradle） |
+| `npm run mobile:build:node` | 仅构建内嵌 Node 产物（`dist/nodejs`：入口 bundle + api-enhanced 真实依赖树） |
 | `npm run typecheck:electron` | Electron 主进程/预加载类型检查（`tsc -p electron/tsconfig.json`） |
 | `npm run test:visual` | 视觉截图测试（同样依赖最新 `dist`） |
 | `npm run e2e:report` | 查看 Playwright 报告 |

@@ -14,6 +14,7 @@ npm run test:visual  # 视觉截图（同样依赖最新 dist）
 npm run typecheck:electron  # Electron 主进程/预加载类型检查（改 electron/src 后必跑）
 npm run desktop:dev         # 桌面开发（vite dev + Electron）
 npm run desktop:build       # 桌面打包（Web 构建 → electron esbuild → electron-builder，参数透传）
+npm run mobile:build        # 安卓一键构建 debug APK（Web 构建 → Node 产物 → cap sync → gradle，需 JDK21+Android SDK）
 ```
 
 - 环境变量：复制 `.env.example` 为 `.env.local`。`VITE_MAIN_API` **必填**（缺失时 `requireMainApiBase()` 直接抛错）。
@@ -41,6 +42,15 @@ npm run desktop:build       # 桌面打包（Web 构建 → electron esbuild →
 - 登录态在主进程 `userData/nextmusic-auth.json` 镜像持久化（Windows 杀软/权限可能令 localStorage 每次退出即失）：auth store 的 `persist()` 经 `desktop:auth-set` 镜像，启动期 preload 用 `sendSync`（`desktop:auth-get` 必须用 `ipcMain.on` 实现）同步取快照、快照优先并回写 localStorage。**打包版 userData 目录名取 asar 内 package.json 的 `name`（`next-music`）而非 productName（`NextMusic`）**，测试/诊断按此找目录。
 - preload 经 `additionalArguments`（`--nextmusic-main-api-base=`）拿**同步 string**；改用 IPC invoke 会把渲染层同步链路异步化，禁止。
 - `desktop:build` 强制置空 `VITE_MAIN_API`（防私有地址入包）；`tests/e2e/desktop.smoke.spec.ts` 为桌面冒烟（无 electron/dist 自动 skip；`DESKTOP_EXECUTABLE` 验证 asar、`DESKTOP_NET_CHECK=1` 需外网）；桌面 spec 必须串行（单实例锁）。**跑过 `desktop:build` 后 dist 是"桌面模式"（无主 API 回退），Web E2E 前必须重新 `npm run build`**（否则全量失败，表现为所有页面无数据）。`scripts/desktop-*.mjs` spawn npm/npx **必须 `shell: true`**——Windows 的 npm/npx 是 `.cmd` shim，Node ≥20.12（CVE-2024-27980 缓解）无 shell spawn 直接 `EINVAL`（CI 首跑曾因此全红）。CI verify 冒烟必须 `xvfb-run`（无头 runner 无 X server，Electron 不能像 Chrome 那样 headless），并需 `kernel.unprivileged_userns_clone=1`（ubuntu-24.04 SUID sandbox 损坏）；Linux 打包要求 package.json `author` 字段（deb maintainer）。**flatpak 三件套**：需预配 flathub remote（bundler 假设已配置，否则 "No remote refs found"）、`electron-builder.yml` 的 `flatpak.runtimeVersion/baseVersion` 必须对齐现行版本（默认 20.08 已从 flathub 下架）、其子命令输出被 `debug('flatpak-bundler')` 吞掉——CI 上用 `/usr/bin/flatpak` 透传 shim 落盘诊断（见 desktop.yml）。
+
+## 安卓版（Capacitor + 内嵌 Node）
+
+- `capacitor.config.ts`：appId `cn.nextmusic.app`、`server.androidScheme: 'http'` + `allowMixedContent: true`（WebView origin 为 http://localhost，访问 `http://127.0.0.1:<port>` 不构成 mixed content）+ manifest `usesCleartextTraffic`。`plugins.CapacitorNodeJS: { nodeDir: 'nodejs', startMode: 'manual' }`——**键名是 `CapacitorNodeJS` 不是 `NodeJS`**；nodeDir 相对 webDir，即 `dist/nodejs`。
+- `src/utils/mobile.ts` 移动桥：**伪装为 DesktopBridge 契约**（`mainApiBase` + `platform: 'android'` + `setGeneralUnblock`），挂到 `window.nextmusicDesktop` 后 `getDesktopBridge()` 全部现有消费者零改动生效；不注入 `persistedAuth`/`setPersistedAuth`（`DesktopBridge.setPersistedAuth` 已改可选成员，auth.ts 用 `?.()` 调用）。启动序 = `main.ts` 先 `await initMobileBridge()`（30s 门禁）再**动态 import** `src/bootstrap.ts`——静态 import 会在初始化前求值 `src/api/http.ts` 的模块级 `MAIN_API_BASE`；内嵌 API 迟到就绪经 `applyMainApiBase()` 热更新（仅安卓调用）。插件实测 API：WebView 侧 `send` 为 `{ eventName, args: any[] }`、监听回调收 `{ args }`；`getDataPath` **只在 node 侧 bridge**（同步函数）。
+- `mobile-node/src/index.ts`（esbuild CJS 单文件，`bridge` 与 api-enhanced 必须 external）复刻 `electron/src/apiServer.ts` 配方：`ENABLE_GENERAL_UNBLOCK` 先置 → require 主入口 → `generateConfig` 失败不阻塞 → **端口必须 net 探测具体值（不传 0，falsy 回退 3000）** → `serveNcmApi({ host: '127.0.0.1', checkVersion: false })`（设备无 npm）→ channel 发 `nextmusic:api-ready`（payload `{ port }`）。TMPDIR 由本入口经 `bridge.getDataPath()` 自设（generateConfig 的三个状态文件写 `os.tmpdir()`），失败重试一次、终败发 `api-failed` + exit(1)。
+- **api-enhanced 必须以真实文件树进 assets**（运行时 `fs.readdirSync(module/)` 动态 require 且读 `util/config.json`、`public/`、`data/`，不能单文件打包）：`scripts/mobile-node-build.mjs` 在 staging `npm install --omit=dev`（版本单一来源 = 根 package.json）后拷进 `dist/nodejs/node_modules`，并写 `{"type":"commonjs"}` package.json 钉死 CJS 语义（否则宿主上 .js 沿祖先命中根 `"type": "module"` 被当 ESM）。nodeDir 每次启动/更新被重解包 → 端口每次重新探测，不持久化假设。
+- Capacitor 相关包（`@capacitor/*`、`@choreruiz/capacitor-node-js`）**必须进 devDependencies**：electron-builder 自动收集 production deps，装错会把 AAR 塞进桌面 asar。
+- `mobile:build`（`scripts/mobile-build.mjs`）强制置空 `VITE_MAIN_API` → web → node → cap sync → gradle assembleDebug；**跑完 dist 同为"桌面模式"，Web E2E 前必须重新 `npm run build`**（与 desktop:build 同款坑）。gradle 发行版国内直连易超时：预下载（腾讯镜像 + `unzip -t` 校验）放 `~/.gradle/wrapper/dists/gradle-8.14.3-all/10utluxaxniiv4wxiphsi49nj/`，不改仓库 `gradle-wrapper.properties`。Node 18 EOL 为已知取舍：渲染层只认「DesktopBridge 形状桥 + 本地 HTTP 端口」协议，切换 NDK 自编译官方 Node 只动 native 层。
 
 ## 硬性约定
 
