@@ -15,7 +15,6 @@
  */
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
-import * as os from 'node:os'
 import type { Server } from 'node:http'
 import { probeFreePort, waitForListening } from './probe'
 
@@ -68,9 +67,21 @@ async function startOnce(port: number): Promise<number> {
 async function main(): Promise<void> {
   const channel = resolveBridge()
   try {
-    // TMPDIR 由 start options env 在 spawn 前注入（os.tmpdir() 于 bootstrap 期缓存）；
-    // 目录本入口创建，宿主冒烟时则由外部 env 提供
-    mkdirSync(process.env.TMPDIR || os.tmpdir(), { recursive: true })
+    // 安卓 nodejs-mobile 运行时：/tmp 不存在，且 os.tmpdir() 不受 TMPDIR env 影响
+    // （bootstrap 期硬缓存，实测 env 注入后仍返回 /tmp）。api-enhanced 的
+    // anonymous_token / xeapi_public_key / neapi_key 全部写 os.tmpdir()，
+    // 必须在 require 之前建目录并覆写 tmpdir（require('os') 与 require('node:os')
+    // 是同一内建模块单例，覆写对其生效）。
+    const tmpDir =
+      process.env.TMPDIR || '/data/data/cn.nextmusic.app/files/nodejs/tmp'
+    mkdirSync(tmpDir, { recursive: true })
+    // 经 createRequire 取 CJS 模块单例再赋值（ESM 命名空间不可变，esbuild 拒绝赋值）；
+    // 与 api-enhanced 的 require('os') 同一内建实例，覆写对其生效
+    const osModule = createRequire(__filename)('node:os') as { tmpdir: () => string }
+    osModule.tmpdir = () => tmpDir
+    console.log('[nextmusic] os.tmpdir →', tmpDir)
+    // 必须 require api-enhanced 之前：crypto.js 模块加载期即构造 fatal TextDecoder
+    shimTextDecoderForNoIcu()
     const port = await probeFreePort()
     let realPort: number
     try {
@@ -88,8 +99,43 @@ async function main(): Promise<void> {
     channel.send('nextmusic:api-failed', {
       message: err instanceof Error ? err.message : String(err),
     })
-    process.exit(1)
+    // 不 process.exit：nodejs-mobile 运行时里 exit 触发 SIGSEGV 连带杀死宿主
+    // 应用进程（设备实测）。保持存活空闲，渲染层已按桌面兜底语义挂载。
   }
+}
+
+/**
+ * nodejs-mobile 的 Node 18 构建不带 ICU：`new TextDecoder(…, { fatal: true })`
+ * 直接抛 ERR_NO_ICU（api-enhanced crypto.js 的 isUtf8 助手在模块加载期就构造）。
+ * 剥掉 fatal 选项透传真实实现；fatal 语义用内建 buffer.isUtf8（Node ≥18.14）
+ * 等价还原——无效序列抛 TypeError，有效序列正常解码。
+ */
+function shimTextDecoderForNoIcu(): void {
+  const requireCjs = createRequire(__filename)
+  const bufferModule = requireCjs('node:buffer') as { isUtf8?: (input: unknown) => boolean }
+  const isUtf8 = bufferModule.isUtf8
+  const RealTextDecoder = globalThis.TextDecoder
+  if (!RealTextDecoder || !isUtf8) return
+
+  class TextDecoderShim {
+    private decoder: InstanceType<typeof RealTextDecoder>
+    private fatal: boolean
+    constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean }) {
+      this.fatal = options?.fatal === true
+      // 无 ICU 构建下 fatal 选项本身会抛错，必须剥掉再透传
+      this.decoder = new RealTextDecoder(label, { ...(options || {}), fatal: false })
+    }
+    get encoding(): string {
+      return this.decoder.encoding
+    }
+    decode(input?: ArrayBufferView | ArrayBuffer, options?: { stream?: boolean }): string {
+      if (this.fatal && input !== undefined && !isUtf8(input)) {
+        throw new TypeError('decoded text contained invalid code points')
+      }
+      return this.decoder.decode(input, options)
+    }
+  }
+  globalThis.TextDecoder = TextDecoderShim as unknown as typeof TextDecoder
 }
 
 void main()

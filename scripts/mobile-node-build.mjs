@@ -47,7 +47,15 @@ if (!apiVersion) throw new Error('根 package.json 缺少 @neteasecloudmusicapie
 writeFileSync(
   'mobile-node/staging/package.json',
   `${JSON.stringify(
-    { name: 'nextmusic-node-staging', private: true, dependencies: { '@neteasecloudmusicapienhanced/api': apiVersion } },
+    {
+      name: 'nextmusic-node-staging',
+      private: true,
+      dependencies: { '@neteasecloudmusicapienhanced/api': apiVersion },
+      // nodejs-mobile 的 Node 18 构建无 ICU：express 5 依赖的 path-to-regexp v8 使用
+      // \p{ID_Start} Unicode 属性转义，无 ICU 的 V8 编译即抛 SyntaxError。压回 express 4
+      // （path-to-regexp 0.x 无此类正则；上游 NeteaseCloudMusicApi 多年跑 express 4）
+      overrides: { express: '^4.21.2' },
+    },
     null,
     2,
   )}\n`,
