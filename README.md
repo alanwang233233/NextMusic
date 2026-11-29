@@ -67,7 +67,7 @@ npm run dev
 
 ## 桌面版（Electron）
 
-从 [Releases](https://github.com/alanwang233233/NextMusic/releases) 下载对应平台安装包（由 GitHub Actions 在 `desktop-v*` 标签上自动构建发布）。安装包未签名：macOS 首次打开需右键 →「打开」（或到系统设置放行 Gatekeeper 拦截），Windows 会提示 SmartScreen（点「仍要运行」）。
+从 [Releases](https://github.com/alanwang233233/NextMusic/releases) 下载对应平台安装包（由 GitHub Actions 在 `v*` 标签上自动构建发布：桌面三平台 + 安卓 universal/arm64-v8a/armeabi-v7a）。桌面安装包未签名：macOS 首次打开需右键 →「打开」（或到系统设置放行 Gatekeeper 拦截），Windows 会提示 SmartScreen（点「仍要运行」）。安卓 APK 为 debug 密钥签名（可直接安装；正式发布签名属后续工作）。
 
 桌面版在应用内嵌本地运行 [api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（监听 `127.0.0.1` 随机端口），无需自部署远程实例；可在 **设置 → 桌面版** 中切换播放设备（扬声器/耳机）、覆盖主 API 为远程地址、开关解灰。纯 Web 版与部署流程完全不受影响。
 
@@ -85,7 +85,7 @@ npm run desktop:build:linux      # AppImage + deb + rpm + pacman + flatpak + sna
 ```
 
 - 应用图标为占位生成（`scripts/generate-icon.mjs` → `assets/icon.png`），替换 `assets/icon.png` 即可（electron-builder 自动转 icns/ico）
-- 推送 `desktop-v*` 标签触发 GitHub Actions 三平台构建并发布 Release（`.github/workflows/desktop.yml`）
+- 推送 `v*` 标签触发 GitHub Actions 构建并发布 Release（桌面三平台 + 安卓三件套，`.github/workflows/release.yml`）
 - 桌面冒烟测试：`npx playwright test tests/e2e/desktop.smoke.spec.ts`（需先 `npm run build && npm run desktop:build:electron`；`DESKTOP_EXECUTABLE` 指向打包后可执行文件可验证 asar，`DESKTOP_NET_CHECK=1` 需外网）
 
 ## 安卓版（Capacitor）
@@ -140,7 +140,7 @@ src/
 └── types/        # 领域模型
 electron/src/     # 桌面版主进程（内嵌 api-enhanced）/ 预加载桥接
 scripts/          # 桌面 dev/build 编排与占位图标生成
-.github/workflows/desktop.yml  # 三平台桌面打包与 Release 发布
+.github/workflows/release.yml    # v* 标签触发：桌面三平台 + 安卓三件套打包与 Release 发布
 ```
 
 ## 免责声明

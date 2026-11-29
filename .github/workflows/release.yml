@@ -142,7 +142,6 @@ jobs:
           done
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release/desktop-release/*
-            release/*.apk
+          # upload-artifact 按 LCA 削掉 desktop-release/ 前缀：桌面产物与 APK 平铺在 release/ 根
+          files: release/*
           generate_release_notes: true
