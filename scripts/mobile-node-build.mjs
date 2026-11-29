@@ -61,11 +61,13 @@ if (!existsSync('mobile-node/staging/node_modules/@neteasecloudmusicapienhanced/
 rmSync('dist/nodejs/node_modules', { recursive: true, force: true })
 cpSync('mobile-node/staging/node_modules', 'dist/nodejs/node_modules', { recursive: true })
 
-// 4) 钉死 CJS 语义：入口是 --format=cjs 的 .js 文件，若无显式 package.json，
+// 4) 钉死 CJS 语义 + 插件兼容：入口是 --format=cjs 的 .js 文件，若无显式 package.json，
 //    Node 会沿祖先目录找 type 字段（仓库根是 "module"，宿主冒烟必炸；设备上
-//    nodeDir 提取到无祖先 package.json 的数据目录虽默认 CJS，仍显式钉死防歧义）
+//    nodeDir 提取到无祖先 package.json 的数据目录虽默认 CJS，仍显式钉死防歧义）。
+//    另：插件 startEngine 对存在的 package.json 无条件 getString("main")（缺字段即
+//    JSONException reject），因此必须显式带 "main": "index.js"
 writeFileSync(
   'dist/nodejs/package.json',
-  `${JSON.stringify({ name: 'nextmusic-nodejs', private: true, type: 'commonjs' }, null, 2)}\n`,
+  `${JSON.stringify({ name: 'nextmusic-nodejs', private: true, type: 'commonjs', main: 'index.js' }, null, 2)}\n`,
 )
 console.log('[nextmusic] dist/nodejs 就绪（index.js + package.json + node_modules）')

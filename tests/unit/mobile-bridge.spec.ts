@@ -22,7 +22,6 @@ vi.mock('@/stores/toast', () => ({
   useToastStore: () => ({ info: h.toastInfo, error: vi.fn(), success: vi.fn() }),
 }))
 
-const DATA_PATH = '/data/io.nextmusic.app/files'
 const PORT = 34901
 const BASE = `http://127.0.0.1:${PORT}`
 
@@ -71,7 +70,7 @@ describe('initMobileBridge 移动桥初始化', () => {
     const { NodeJS } = await import('@choreruiz/capacitor-node-js')
     const init = initMobileBridge()
     await until(() => Boolean(h.handlers['nextmusic:api-ready']))
-    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    h.handlers['nextmusic:api-ready']!({ args: [{ port: PORT }] })
     await init
     const bridge = bridgeValue()
     expect(bridge?.mainApiBase).toBe(BASE)
@@ -80,9 +79,6 @@ describe('initMobileBridge 移动桥初始化', () => {
     expect(bridge?.setPersistedAuth).toBeUndefined()
     expect(bridge?.persistedAuth).toBeUndefined()
     expect(NodeJS.start).toHaveBeenCalledTimes(1)
-    const options = vi.mocked(NodeJS.start).mock.calls[0]?.[0] as { env: Record<string, string> }
-    expect(options.env.TMPDIR).toBe(`${DATA_PATH}/tmp`)
-    expect(options.env.NEXTMUSIC_DATA_DIR).toBe(DATA_PATH)
   })
 
   it('超时安装空基址桥，迟到就绪热更新基址并 toast', async () => {
@@ -95,7 +91,7 @@ describe('initMobileBridge 移动桥初始化', () => {
     vi.advanceTimersByTime(30_000)
     await init
     expect(bridgeValue()?.mainApiBase).toBe('')
-    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    h.handlers['nextmusic:api-ready']!({ args: [{ port: PORT }] })
     await until(() => h.toastInfo.mock.calls.length > 0)
     expect(bridgeValue()?.mainApiBase).toBe(BASE)
     const http = await import('@/api/http')
@@ -110,10 +106,10 @@ describe('initMobileBridge 移动桥初始化', () => {
     const { NodeJS } = await import('@choreruiz/capacitor-node-js')
     const init = initMobileBridge()
     await until(() => Boolean(h.handlers['nextmusic:api-ready']))
-    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    h.handlers['nextmusic:api-ready']!({ args: [{ port: PORT }] })
     await init
     const bridge = bridgeValue() as unknown as { setGeneralUnblock: (enabled: boolean) => Promise<boolean> }
     await expect(bridge.setGeneralUnblock(false)).resolves.toBe(true)
-    expect(NodeJS.send).toHaveBeenCalledWith({ eventName: 'nextmusic:set-general-unblock', payload: false })
+    expect(NodeJS.send).toHaveBeenCalledWith({ eventName: 'nextmusic:set-general-unblock', args: [false] })
   })
 })

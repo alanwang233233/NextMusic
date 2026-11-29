@@ -11,12 +11,17 @@
  */
 import { applyMainApiBase } from '@/api/http'
 
-/** 插件 API 形状（@choreruiz/capacitor-node-js；Task 7 核对 README 后如有出入在此收敛） */
+/**
+ * 插件 WebView 侧 API 形状（@choreruiz/capacitor-node-js dist/esm 类型实测）：
+ * - send 用 { eventName, args: any[] }；addListener 回调收 { args: any[] }
+ * - getDataPath 只存在于 node 侧 bridge（同步函数），WebView 侧无此方法——
+ *   TMPDIR 由 node 入口经 bridge.getDataPath() 自设，start() 不传 env
+ */
 interface NodeJsPlugin {
-  start(options?: { env?: Record<string, string> }): Promise<void>
-  getDataPath(): Promise<string>
-  send(payload: { eventName: string; payload?: unknown }): Promise<void>
-  addListener(eventName: string, callback: (payload: unknown) => void): Promise<unknown>
+  start(options?: { nodeDir?: string; script?: string; args?: string[]; env?: Record<string, string | undefined> }): Promise<void>
+  send(payload: { eventName: string; args: unknown[] }): Promise<void>
+  whenReady(): Promise<void>
+  addListener(eventName: string, callback: (data: { args?: unknown[] }) => void): Promise<unknown>
 }
 
 /** 内嵌服务就绪门限：首启解包（数十 MB 依赖树）在低端机可能耗时较长（设计文档决策 3） */
@@ -39,7 +44,7 @@ export function installMobileBridge(mainApiBase: string): void {
     // 不注入 persistedAuth / setPersistedAuth：Android WebView localStorage 是
     // 应用沙盒内持久存储，无桌面版 Windows 杀软清空问题（设计文档非目标）
     setGeneralUnblock: (enabled: boolean) =>
-      nodePlugin!.send({ eventName: 'nextmusic:set-general-unblock', payload: enabled }).then(
+      nodePlugin!.send({ eventName: 'nextmusic:set-general-unblock', args: [enabled] }).then(
         () => true,
         () => false,
       ),
@@ -58,13 +63,13 @@ export async function initMobileBridge(): Promise<void> {
     if (!isCapacitorNative()) return
 
     nodePlugin = (await import('@choreruiz/capacitor-node-js') as unknown as { NodeJS: NodeJsPlugin }).NodeJS
-    const dataPath = await nodePlugin.getDataPath()
     // 先注册监听再启动：防 node 先于 WebView 监听发出 api-ready 而丢失消息
-    void nodePlugin.addListener('nextmusic:api-ready', (payload) => void onApiReady(payload))
-    void nodePlugin.addListener('nextmusic:api-failed', (payload) => {
-      console.error('[nextmusic] 内嵌 API 启动失败', payload)
+    void nodePlugin.addListener('nextmusic:api-ready', (data) => void onApiReady(data.args?.[0]))
+    void nodePlugin.addListener('nextmusic:api-failed', (data) => {
+      console.error('[nextmusic] 内嵌 API 启动失败', data.args?.[0])
     })
-    await nodePlugin.start({ env: { TMPDIR: `${dataPath}/tmp`, NEXTMUSIC_DATA_DIR: dataPath } })
+    // env 不在此传：TMPDIR 由 node 入口经 bridge.getDataPath() 自设（WebView 侧无 getDataPath）
+    await nodePlugin.start()
     await waitForReadyOrTimeout()
   } catch (err) {
     console.error('[nextmusic] 移动桥初始化失败（以内嵌服务未就绪状态挂载）', err)
