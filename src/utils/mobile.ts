@@ -71,16 +71,20 @@ export async function initMobileBridge(): Promise<void> {
     if (!isCapacitorNative()) return
 
     nodePlugin = (await import('@choreruiz/capacitor-node-js') as unknown as { NodeJS: NodeJsPlugin }).NodeJS
-    // 先装空基址桥再启动 node：UI 即时挂载（main.ts 不等门禁），ready 前的请求
-    // 经桥分支拿到「内嵌 API 启动中」文案而非 Web 的"未配置"报错；ready 时
-    // onApiReady 经 applyMainApiBase 就位（设备实测插件每次启动重拷依赖树 ~15s）
-    installMobileBridge('')
     // 先注册监听再启动：防 node 先于 WebView 监听发出 api-ready 而丢失消息
     void nodePlugin.addListener('nextmusic:api-ready', (data) => void onApiReady(data.args?.[0]))
     void nodePlugin.addListener('nextmusic:api-failed', (data) => {
       console.error('[nextmusic] 内嵌 API 启动失败', data.args?.[0])
     })
-    await nodePlugin.start({ env: { TMPDIR: NODE_TMPDIR } })
+    // 不 await start：设备实测其 Promise 在引擎拷贝完依赖树（~15-25s）后才 resolve，
+    // 可超门限——await 会让门禁被它扣死（超时计时器建不起来，挂载永久悬挂）。
+    // 就绪/超时全部由 waitForReadyOrTimeout 仲裁；start 失败立即降级。
+    nodePlugin.start({ env: { TMPDIR: NODE_TMPDIR } }).catch((err) => {
+      console.error('[nextmusic] 内嵌服务启动调用失败', err)
+      installMobileBridge('')
+      readyResolve?.()
+      readyResolve = null
+    })
     await waitForReadyOrTimeout()
   } catch (err) {
     console.error('[nextmusic] 移动桥初始化失败（以内嵌服务未就绪状态挂载）', err)

@@ -72,11 +72,10 @@ describe('initMobileBridge 移动桥初始化', () => {
     const { NodeJS } = await import('@choreruiz/capacitor-node-js')
     const init = initMobileBridge()
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
-    // UI 即时挂载（main.ts 不再等门禁）：init 启动期就必须先装空基址桥，
-    // 让 ready 前的请求拿到「内嵌 API 启动中」文案而非 Web 的"未配置"报错
-    await until(() => Boolean(bridgeValue()))
-    expect(bridgeValue()?.mainApiBase).toBe('')
+    // 门禁挂载（main.ts 等 init resolve 再挂载，等待期由 index.html 启动屏覆盖）：
+    // 就绪前不装桥、不挂载，应用首见即为数据就绪态
     await until(() => Boolean(h.handlers['nextmusic:api-ready']))
+    expect(bridgeValue()).toBeUndefined()
     h.handlers['nextmusic:api-ready']!({ args: [{ port: PORT }] })
     await init
     const bridge = bridgeValue()
@@ -92,7 +91,7 @@ describe('initMobileBridge 移动桥初始化', () => {
     // onApiReady 必须无条件 applyMainApiBase，否则挂载后请求全部"服务未就绪"
     const http = await import('@/api/http')
     expect(http.requireMainApiBase()).toBe(BASE)
-    // 派发就绪事件：首屏请求与 ready 竞态失败的视图据此自动重试
+    // 派发就绪事件：超时降级挂载后迟到的就绪（或未来即时挂载场景）据此重试错误态视图
     expect(dispatchSpy.mock.calls.some(([event]) => (event as Event).type === 'nextmusic:api-ready')).toBe(true)
   })
 
@@ -101,6 +100,10 @@ describe('initMobileBridge 移动桥初始化', () => {
     stubCapacitorNative()
     vi.useFakeTimers()
     const { initMobileBridge } = await import('@/utils/mobile')
+    const { NodeJS } = await import('@choreruiz/capacitor-node-js')
+    // start 永不 resolve（设备实测：引擎拷贝依赖树期间 start 的 Promise 可超 30s）
+    // ——门禁不得被它扣死：超时计时器必须照常仲裁
+    vi.mocked(NodeJS.start).mockImplementationOnce(() => new Promise(() => undefined))
     const init = initMobileBridge()
     await until(() => Boolean(h.handlers['nextmusic:api-ready']))
     vi.advanceTimersByTime(30_000)
