@@ -48,6 +48,7 @@ afterEach(() => {
   delete (globalThis as Record<string, unknown>).nextmusicDesktop
   delete (globalThis as Record<string, unknown>).Capacitor
   vi.useRealTimers()
+  vi.unstubAllEnvs()
   // 只清调用记录、不抹实现：vi.mock 工厂是文件级单例，restoreAllMocks 会把
   // mockResolvedValue 实现一并抹掉，导致后续用例拿到 undefined
   vi.clearAllMocks()
@@ -64,6 +65,7 @@ describe('initMobileBridge 移动桥初始化', () => {
   })
 
   it('就绪事件安装安卓桥（platform=android，基址指向探测端口）', async () => {
+    vi.stubEnv('VITE_MAIN_API', '')
     vi.resetModules()
     stubCapacitorNative()
     const { initMobileBridge } = await import('@/utils/mobile')
@@ -78,7 +80,13 @@ describe('initMobileBridge 移动桥初始化', () => {
     expect(typeof bridge?.setGeneralUnblock).toBe('function')
     expect(bridge?.setPersistedAuth).toBeUndefined()
     expect(bridge?.persistedAuth).toBeUndefined()
-    expect(NodeJS.start).toHaveBeenCalledTimes(1)
+    // TMPDIR 必须经 start options env 在 spawn 前注入：os.tmpdir() 于运行时
+    // bootstrap 期缓存，之后改 process.env 无效（设备实测 /tmp ENOENT）
+    expect(NodeJS.start).toHaveBeenCalledWith({ env: { TMPDIR: '/data/data/cn.nextmusic.app/files/nodejs/tmp' } })
+    // 快路径：http.ts 模块级基址先于桥安装求值（mobile.ts 静态 import 链），
+    // onApiReady 必须无条件 applyMainApiBase，否则挂载后请求全部"服务未就绪"
+    const http = await import('@/api/http')
+    expect(http.requireMainApiBase()).toBe(BASE)
   })
 
   it('超时安装空基址桥，迟到就绪热更新基址并 toast', async () => {

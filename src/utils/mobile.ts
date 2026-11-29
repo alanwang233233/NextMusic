@@ -27,6 +27,14 @@ interface NodeJsPlugin {
 /** 内嵌服务就绪门限：首启解包（数十 MB 依赖树）在低端机可能耗时较长（设计文档决策 3） */
 const READY_TIMEOUT_MS = 30_000
 
+/**
+ * 内嵌 Node 运行时的 TMPDIR（应用沙盒 files/nodejs/tmp，appId 见 capacitor.config.ts）。
+ * 必须经 start options env 在 spawn 前注入：os.tmpdir() 在运行时 bootstrap 期即缓存
+ * TMPDIR，之后改 process.env 无效——设备实测缺省落到 /tmp 致 anonymous_token ENOENT。
+ * WebView 侧无 getDataPath（仅 node 侧 bridge 有），目录由 node 入口 mkdirSync 创建。
+ */
+const NODE_TMPDIR = '/data/data/cn.nextmusic.app/files/nodejs/tmp'
+
 let nodePlugin: NodeJsPlugin | null = null
 let installedBridge: DesktopBridge | undefined = undefined
 let readyResolve: (() => void) | null = null
@@ -68,8 +76,7 @@ export async function initMobileBridge(): Promise<void> {
     void nodePlugin.addListener('nextmusic:api-failed', (data) => {
       console.error('[nextmusic] 内嵌 API 启动失败', data.args?.[0])
     })
-    // env 不在此传：TMPDIR 由 node 入口经 bridge.getDataPath() 自设（WebView 侧无 getDataPath）
-    await nodePlugin.start()
+    await nodePlugin.start({ env: { TMPDIR: NODE_TMPDIR } })
     await waitForReadyOrTimeout()
   } catch (err) {
     console.error('[nextmusic] 移动桥初始化失败（以内嵌服务未就绪状态挂载）', err)
@@ -96,10 +103,13 @@ async function onApiReady(payload: unknown): Promise<void> {
   const port = (payload as { port?: unknown } | undefined)?.port
   if (typeof port !== 'number') return
   const mainApiBase = `http://127.0.0.1:${port}`
-  const late = installedBridge !== null
+  const wasInstalled = installedBridge !== undefined
   installMobileBridge(mainApiBase)
-  if (late) {
-    applyMainApiBase(mainApiBase)
+  // 必须无条件调用（含快路径）：mobile.ts 静态 import @/api/http ⇒ http.ts 的模块级
+  // MAIN_API_BASE 先于桥安装求值（mobile:build 下为空串），而 requireMainApiBase 只读
+  // 模块级变量、不回读桥——漏调则挂载后所有请求永远"本地 API 服务未就绪"
+  applyMainApiBase(mainApiBase)
+  if (wasInstalled) {
     try {
       const { useToastStore } = await import('@/stores/toast')
       useToastStore().info('内嵌 API 服务已就绪')

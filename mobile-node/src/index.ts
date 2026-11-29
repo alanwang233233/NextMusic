@@ -6,8 +6,8 @@
  * - 先 require 包主入口（模块加载期预建空 anonymous_token），再 generateConfig（失败不阻塞启动）
  * - 端口必须探测具体值，绝不可传 0（serveNcmApi 内部 falsy 回退 3000）
  * - checkVersion: false（设备上没有 npm，会 shell out 到 npm info 直接失败）
- * - TMPDIR 由渲染层 start options env 注入：generateConfig 的三个状态文件
- *   （anonymous_token / xeapi_public_key / neapi_key）都写 os.tmpdir()
+ * - TMPDIR 由渲染层经 start options env 在 spawn 前注入（os.tmpdir() 于 bootstrap
+ *   期缓存，进程内改 env 无效）：generateConfig 的三个状态文件都写 os.tmpdir()
  *
  * channel 事件（与 src/utils/mobile.ts 的约定）：
  * - 发送 nextmusic:api-ready（payload { port }）/ nextmusic:api-failed（payload { message }）
@@ -32,23 +32,15 @@ interface BridgeChannel {
   addListener(eventName: string, callback: (payload: unknown) => void): unknown
 }
 
-/** node 侧 bridge（nodejs-mobile 运行时注入）：channel 收发消息，getDataPath 返回应用可写目录 */
-interface BridgeModule {
-  channel: BridgeChannel
-  getDataPath?: () => string
-}
-
 /** nodejs-mobile 运行时注入的内建模块；宿主冒烟（无运行时）退化为 stdout 垫片 */
-function resolveBridge(): BridgeModule {
+function resolveBridge(): BridgeChannel {
   try {
     // bridge 是运行时虚拟模块（esbuild --external:bridge 保留 require 形态），无类型声明
-    return require('bridge') as BridgeModule
+    return (require('bridge') as { channel: BridgeChannel }).channel
   } catch {
     return {
-      channel: {
-        send: (eventName, payload) => console.log('[nextmusic]', eventName, JSON.stringify(payload)),
-        addListener: () => undefined,
-      },
+      send: (eventName, payload) => console.log('[nextmusic]', eventName, JSON.stringify(payload)),
+      addListener: () => undefined,
     }
   }
 }
@@ -74,13 +66,10 @@ async function startOnce(port: number): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const bridge = resolveBridge()
-  const channel = bridge.channel
+  const channel = resolveBridge()
   try {
-    // TMPDIR 指向应用可写目录：generateConfig 的三个状态文件写 os.tmpdir()（WebView 侧
-    // 无法调 getDataPath，由本入口自设）；宿主冒烟时该 env 已由外部提供，垫片无 getDataPath 则不覆盖
-    const dataPath = bridge.getDataPath?.()
-    if (dataPath) process.env.TMPDIR = `${dataPath}/tmp`
+    // TMPDIR 由 start options env 在 spawn 前注入（os.tmpdir() 于 bootstrap 期缓存）；
+    // 目录本入口创建，宿主冒烟时则由外部 env 提供
     mkdirSync(process.env.TMPDIR || os.tmpdir(), { recursive: true })
     const port = await probeFreePort()
     let realPort: number

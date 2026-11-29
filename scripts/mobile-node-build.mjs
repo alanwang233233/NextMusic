@@ -3,7 +3,7 @@
  *
  * api-enhanced 运行时靠 fs.readdirSync(module/) 动态 require 全部模块，且读取
  * util/config.json、public/、data/——不能单文件打包，必须以真实文件树进 assets
- * （设计文档决策 5）。nodeDir 即 dist/nodejs（capacitor.config.ts plugins.NodeJS）。
+ * （设计文档决策 5）。nodeDir 即 dist/nodejs（capacitor.config.ts plugins.CapacitorNodeJS）。
  */
 import { spawn } from 'node:child_process'
 import process from 'node:process'
