@@ -97,8 +97,9 @@ export const useAuthStore = defineStore('auth', {
       // 桌面环境镜像到主进程文件（异步、失败不阻塞本地持久化）。
       // 必须在本侧序列化成字符串再过桥：data.profile 是 Vue reactive Proxy，
       // contextBridge 的结构化克隆无法处理（"An object could not be cloned."）
+      // 安卓桥不提供该方法（可选成员，见 vite-env.d.ts），?.() 短路即跳过镜像
       void getDesktopBridge()
-        ?.setPersistedAuth(JSON.stringify(data))
+        ?.setPersistedAuth?.(JSON.stringify(data))
         .catch(() => undefined)
     },
 

@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// vi.mock 工厂提升：共享状态经 vi.hoisted 共享，禁止引用工厂下方常量
+const h = vi.hoisted(() => ({
+  handlers: {} as Record<string, (payload: unknown) => void>,
+  toastInfo: vi.fn(),
+}))
+
+vi.mock('@choreruiz/capacitor-node-js', () => ({
+  NodeJS: {
+    start: vi.fn().mockResolvedValue(undefined),
+    getDataPath: vi.fn().mockResolvedValue('/data/io.nextmusic.app/files'),
+    send: vi.fn().mockResolvedValue(undefined),
+    addListener: vi.fn((event: string, cb: (payload: unknown) => void) => {
+      h.handlers[event] = cb
+      return Promise.resolve({ remove: () => undefined })
+    }),
+  },
+}))
+
+vi.mock('@/stores/toast', () => ({
+  useToastStore: () => ({ info: h.toastInfo, error: vi.fn(), success: vi.fn() }),
+}))
+
+const DATA_PATH = '/data/io.nextmusic.app/files'
+const PORT = 34901
+const BASE = `http://127.0.0.1:${PORT}`
+
+function stubCapacitorNative(): void {
+  ;(globalThis as Record<string, unknown>).Capacitor = { isNativePlatform: () => true }
+}
+
+function bridgeValue(): Record<string, unknown> | undefined {
+  return (globalThis as { nextmusicDesktop?: Record<string, unknown> }).nextmusicDesktop
+}
+
+/** 有界微任务轮询：等待 cond 成立（fake timers 下不依赖真实/vi.waitFor 的计时器） */
+async function until(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !cond(); i++) await Promise.resolve()
+  expect(cond()).toBe(true)
+}
+
+beforeEach(() => {
+  delete h.handlers['nextmusic:api-ready']
+  h.toastInfo.mockClear()
+})
+
+afterEach(() => {
+  delete (globalThis as Record<string, unknown>).nextmusicDesktop
+  delete (globalThis as Record<string, unknown>).Capacitor
+  vi.useRealTimers()
+  // 只清调用记录、不抹实现：vi.mock 工厂是文件级单例，restoreAllMocks 会把
+  // mockResolvedValue 实现一并抹掉，导致后续用例拿到 undefined
+  vi.clearAllMocks()
+})
+
+describe('initMobileBridge 移动桥初始化', () => {
+  it('纯 Web（无 Capacitor）立即 resolve 且不安装桥', async () => {
+    vi.resetModules()
+    const { initMobileBridge } = await import('@/utils/mobile')
+    const { NodeJS } = await import('@choreruiz/capacitor-node-js')
+    await initMobileBridge()
+    expect(bridgeValue()).toBeUndefined()
+    expect(NodeJS.start).not.toHaveBeenCalled()
+  })
+
+  it('就绪事件安装安卓桥（platform=android，基址指向探测端口）', async () => {
+    vi.resetModules()
+    stubCapacitorNative()
+    const { initMobileBridge } = await import('@/utils/mobile')
+    const { NodeJS } = await import('@choreruiz/capacitor-node-js')
+    const init = initMobileBridge()
+    await until(() => Boolean(h.handlers['nextmusic:api-ready']))
+    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    await init
+    const bridge = bridgeValue()
+    expect(bridge?.mainApiBase).toBe(BASE)
+    expect(bridge?.platform).toBe('android')
+    expect(typeof bridge?.setGeneralUnblock).toBe('function')
+    expect(bridge?.setPersistedAuth).toBeUndefined()
+    expect(bridge?.persistedAuth).toBeUndefined()
+    expect(NodeJS.start).toHaveBeenCalledTimes(1)
+    const options = vi.mocked(NodeJS.start).mock.calls[0]?.[0] as { env: Record<string, string> }
+    expect(options.env.TMPDIR).toBe(`${DATA_PATH}/tmp`)
+    expect(options.env.NEXTMUSIC_DATA_DIR).toBe(DATA_PATH)
+  })
+
+  it('超时安装空基址桥，迟到就绪热更新基址并 toast', async () => {
+    vi.resetModules()
+    stubCapacitorNative()
+    vi.useFakeTimers()
+    const { initMobileBridge } = await import('@/utils/mobile')
+    const init = initMobileBridge()
+    await until(() => Boolean(h.handlers['nextmusic:api-ready']))
+    vi.advanceTimersByTime(30_000)
+    await init
+    expect(bridgeValue()?.mainApiBase).toBe('')
+    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    await until(() => h.toastInfo.mock.calls.length > 0)
+    expect(bridgeValue()?.mainApiBase).toBe(BASE)
+    const http = await import('@/api/http')
+    expect(http.requireMainApiBase()).toBe(BASE)
+    expect(h.toastInfo).toHaveBeenCalledWith('内嵌 API 服务已就绪')
+  })
+
+  it('setGeneralUnblock 发送 channel 消息', async () => {
+    vi.resetModules()
+    stubCapacitorNative()
+    const { initMobileBridge } = await import('@/utils/mobile')
+    const { NodeJS } = await import('@choreruiz/capacitor-node-js')
+    const init = initMobileBridge()
+    await until(() => Boolean(h.handlers['nextmusic:api-ready']))
+    h.handlers['nextmusic:api-ready']!({ port: PORT })
+    await init
+    const bridge = bridgeValue() as unknown as { setGeneralUnblock: (enabled: boolean) => Promise<boolean> }
+    await expect(bridge.setGeneralUnblock(false)).resolves.toBe(true)
+    expect(NodeJS.send).toHaveBeenCalledWith({ eventName: 'nextmusic:set-general-unblock', payload: false })
+  })
+})
