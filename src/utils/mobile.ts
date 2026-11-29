@@ -71,6 +71,10 @@ export async function initMobileBridge(): Promise<void> {
     if (!isCapacitorNative()) return
 
     nodePlugin = (await import('@choreruiz/capacitor-node-js') as unknown as { NodeJS: NodeJsPlugin }).NodeJS
+    // 先装空基址桥再启动 node：UI 即时挂载（main.ts 不等门禁），ready 前的请求
+    // 经桥分支拿到「内嵌 API 启动中」文案而非 Web 的"未配置"报错；ready 时
+    // onApiReady 经 applyMainApiBase 就位（设备实测插件每次启动重拷依赖树 ~15s）
+    installMobileBridge('')
     // 先注册监听再启动：防 node 先于 WebView 监听发出 api-ready 而丢失消息
     void nodePlugin.addListener('nextmusic:api-ready', (data) => void onApiReady(data.args?.[0]))
     void nodePlugin.addListener('nextmusic:api-failed', (data) => {
@@ -109,6 +113,9 @@ async function onApiReady(payload: unknown): Promise<void> {
   // MAIN_API_BASE 先于桥安装求值（mobile:build 下为空串），而 requireMainApiBase 只读
   // 模块级变量、不回读桥——漏调则挂载后所有请求永远"本地 API 服务未就绪"
   applyMainApiBase(mainApiBase)
+  // 通知视图层基址已就位：首屏请求与 ready 竞态失败的视图据此自动重试
+  // （快路径时视图尚未挂载，事件无监听者，自然 no-op）
+  window.dispatchEvent(new CustomEvent('nextmusic:api-ready'))
   if (wasInstalled) {
     try {
       const { useToastStore } = await import('@/stores/toast')

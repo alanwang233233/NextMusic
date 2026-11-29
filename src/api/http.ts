@@ -49,13 +49,16 @@ export function normalizeApiBase(url: string): string {
   return url.trim().replace(/\/+$/, '')
 }
 
-/** 未配置主 API 地址时给出明确的运行时错误（桌面环境文案不同） */
+/** 未配置主 API 地址时给出明确的运行时错误（平台文案不同：桌面=重启，安卓=启动中稍候） */
 export function requireMainApiBase(): string {
   const override = overrideProvider?.()
   if (override && override.trim()) return normalizeApiBase(override)
   if (!MAIN_API_BASE) {
-    const message = getDesktopBridge()
-      ? '本地 API 服务未就绪，请重启应用'
+    const bridge = getDesktopBridge()
+    const message = bridge
+      ? bridge.platform === 'android'
+        ? '内嵌 API 启动中，请稍候重试'
+        : '本地 API 服务未就绪，请重启应用'
       : '主 API 地址未配置：请复制 .env.example 为 .env.local 并填入 VITE_MAIN_API'
     throw new ApiError(-1, message)
   }

@@ -71,6 +71,11 @@ describe('initMobileBridge 移动桥初始化', () => {
     const { initMobileBridge } = await import('@/utils/mobile')
     const { NodeJS } = await import('@choreruiz/capacitor-node-js')
     const init = initMobileBridge()
+    const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
+    // UI 即时挂载（main.ts 不再等门禁）：init 启动期就必须先装空基址桥，
+    // 让 ready 前的请求拿到「内嵌 API 启动中」文案而非 Web 的"未配置"报错
+    await until(() => Boolean(bridgeValue()))
+    expect(bridgeValue()?.mainApiBase).toBe('')
     await until(() => Boolean(h.handlers['nextmusic:api-ready']))
     h.handlers['nextmusic:api-ready']!({ args: [{ port: PORT }] })
     await init
@@ -87,6 +92,8 @@ describe('initMobileBridge 移动桥初始化', () => {
     // onApiReady 必须无条件 applyMainApiBase，否则挂载后请求全部"服务未就绪"
     const http = await import('@/api/http')
     expect(http.requireMainApiBase()).toBe(BASE)
+    // 派发就绪事件：首屏请求与 ready 竞态失败的视图据此自动重试
+    expect(dispatchSpy.mock.calls.some(([event]) => (event as Event).type === 'nextmusic:api-ready')).toBe(true)
   })
 
   it('超时安装空基址桥，迟到就绪热更新基址并 toast', async () => {

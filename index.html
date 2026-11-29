@@ -8,7 +8,15 @@
     <title>NextMusic</title>
   </head>
   <body class="bg-zinc-950">
-    <div id="app"></div>
+    <div id="app">
+      <!-- 静态启动屏：安卓上依赖树解包期间（Vue 挂载前）的视觉占位；Web 上随挂载即被替换 -->
+      <div class="flex min-h-screen flex-col items-center justify-center gap-3 bg-zinc-950">
+        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-950/60">
+          <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+        </div>
+        <div class="text-sm text-zinc-400">NextMusic · 正在启动本地服务…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

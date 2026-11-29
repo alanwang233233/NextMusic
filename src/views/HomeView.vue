@@ -16,6 +16,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 const auth = useAuthStore()
 
 const loading = ref(true)
+const hasError = ref(false)
 const banners = ref<Playlist[]>([])
 const recommendPlaylists = ref<Playlist[]>([])
 const toplists = ref<Playlist[]>([])
@@ -45,10 +46,22 @@ async function loadAll() {
       creator: { uid: 0, name: '' },
     }))
   }
+  hasError.value = results.some((r) => r.status === 'rejected')
   loading.value = false
 }
 
-onMounted(loadAll)
+onMounted(() => {
+  void loadAll()
+  // 安卓启动竞态：首屏请求可能早于内嵌 API 就绪而失败，就绪事件到达自动重试一次
+  // （事件由 src/utils/mobile.ts 在基址热更新后派发；Web/桌面环境不会派发，纯 no-op）
+  window.addEventListener(
+    'nextmusic:api-ready',
+    () => {
+      if (!loading.value && hasError.value) void loadAll()
+    },
+    { once: true },
+  )
+})
 
 // 登录态变化后刷新（游客 -> 用户可见内容差异）
 watch(
