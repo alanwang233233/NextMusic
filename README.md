@@ -5,17 +5,16 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-42B883)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6)](https://www.typescriptlang.org)
 
-基于网易云音乐的纯客户端音乐播放器：**一套代码，覆盖 Web（SPA）、桌面版（Electron：Windows / macOS / Linux）与安卓版（Capacitor）**。无自建后端——Web 版直连自部署的主 NeteaseCloudMusicApi 兼容接口，桌面版与安卓版内置本地运行 api-enhanced 服务；登录态与播放降级全部在客户端处理。
+网易云音乐第三方客户端：**一套代码，覆盖 Web（SPA）、桌面版（Electron：Windows / macOS / Linux）与安卓版（Capacitor）**。
 
 ![Library](Screenshot_index.png)
 
 ## ✨ 亮点
 
 - 💻 **纯客户端**：无自建后端，Web 版一键部署 Vercel 即用，桌面 / 安卓版开箱即用
-- 🔗 **三端同源**：Web、桌面（Electron）、安卓（Capacitor）共享同一套 SPA 与核心能力
-- ⚡ **播放可靠**：进度 ≥50% 自动预缓存下一曲 + 完整播放降级链，预缓存命中后切歌零网络请求
+- 🔗 **三端同源**：Web、桌面（Electron）、安卓（Capacitor）共享同一套UI与核心能力
+- ⚡ **播放可靠**：进度 ≥50% 自动预缓存下一曲，预缓存命中后切歌零网络请求
 - 🔓 **解灰**：对 VIP / 灰色歌曲尝试获取完整音频，API 不支持时自动回退试听片段
-- 💾 **开放下载**：下载不属于写操作，游客 / 虚拟等各登录模式均可使用
 
 ## 🎯 功能特性
 
@@ -27,10 +26,7 @@
 - **播放器**：播放条与全屏播放页（歌词 + 翻译开关）、播放队列抽屉、顺序 / 单曲循环 / 随机三种播放模式
 - **音质**：标准至超清母带共 10 档可选（部分为 VIP 档，能否生效取决于账号与音源）
 - **解灰**：设置中可开关（默认开启，全平台可用），歌曲请求附带解灰参数，对 VIP/灰色歌曲尝试获取完整音频——主 API 需支持解灰（如 api-enhanced），不支持时自动回退试听片段
-- **播放可靠性**：
-  - 播放进度 ≥50% 时自动预缓存下一曲，命中后直接作为播放第 0 步
-  - 播放降级链：主 API JSON 直链（解灰开启时附带 unblock 参数）→ 主 API `/song/url/v1/302`，预缓存命中则直接以缓存音频播放；加载失败或命中试听片段（时长过短）自动推进下一步
-- **下载**：优先获取下载直链（blob 下载），失败回退浏览器新标签页；不属于写操作，各登录模式均可用
+- **下载**：优先获取下载直链（blob 下载），失败回退浏览器新标签页
 - **键盘快捷键**：空格 播放 / 暂停，← / → 切歌，Ctrl/⌘ + ↑ / ↓ 音量调节（输入框聚焦时不劫持）
 - **登录与权限**：手机号 / 邮箱 / 扫码 / 游客 / 虚拟登录；游客与虚拟模式为只读，写操作（喜欢、收藏、歌单编辑、FM 垃圾桶）统一拦截并提示
 - **桌面版（Electron）**：
@@ -80,9 +76,9 @@ npm run dev
 
 ## 🖥️ 桌面版（Electron）
 
-从 [Releases](https://github.com/alanwang233233/NextMusic/releases) 下载对应平台安装包（由 GitHub Actions 在 `v*` 标签上自动构建发布：桌面三平台 + 安卓 universal/arm64-v8a/armeabi-v7a）。桌面安装包未签名：macOS 首次打开需右键 →「打开」（或到系统设置放行 Gatekeeper 拦截），Windows 会提示 SmartScreen（点「仍要运行」）。安卓 APK 为 debug 密钥签名（可直接安装；正式发布签名属后续工作）。
+从 [Releases](https://github.com/alanwang233233/NextMusic/releases) 下载对应平台安装包（由 GitHub Actions 在 `v*` 标签上自动构建发布：桌面三平台 + 安卓 universal/arm64-v8a/armeabi-v7a）。桌面安装包未签名：macOS 首次打开需右键 →「打开」（或到系统设置放行 Gatekeeper 拦截），Windows 会提示 SmartScreen（点「仍要运行」）。安卓 APK 为 debug 密钥签名（部分手机报毒，继续安装即可）。
 
-桌面版在应用内嵌本地运行 [api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（监听 `127.0.0.1` 随机端口），无需自部署远程实例；可在 **设置 → 桌面版** 中切换播放设备（扬声器/耳机）、覆盖主 API 为远程地址、开关解灰。纯 Web 版与部署流程完全不受影响。
+桌面版在应用内嵌本地运行 [api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（监听 `127.0.0.1` 随机端口），无需自部署远程实例；可在 **设置 → 桌面版** 中切换播放设备（扬声器/耳机）、覆盖主 API 为远程地址、开关解灰。
 
 ```bash
 # 桌面开发（vite dev + electron）
@@ -97,13 +93,9 @@ npm run desktop:build:win        # NSIS 安装包 + portable 绿色版免安装
 npm run desktop:build:linux      # AppImage + deb + rpm + pacman + flatpak + snap
 ```
 
-- 应用图标为占位生成（`scripts/generate-icon.mjs` → `assets/icon.png`），替换 `assets/icon.png` 即可（electron-builder 自动转 icns/ico）
-- 推送 `v*` 标签触发 GitHub Actions 构建并发布 Release（桌面三平台 + 安卓三件套，`.github/workflows/release.yml`）
-- 桌面冒烟测试：`npx playwright test tests/e2e/desktop.smoke.spec.ts`（需先 `npm run build && npm run desktop:build:electron`；`DESKTOP_EXECUTABLE` 指向打包后可执行文件可验证 asar，`DESKTOP_NET_CHECK=1` 需外网）
-
 ## 📱 安卓版（Capacitor）
 
-Capacitor WebView 壳复用同一套 SPA，并在应用内嵌 Node.js 运行时（`@choreruiz/capacitor-node-js`，Node 18）本地运行 api-enhanced（监听 `127.0.0.1` 随机端口），架构与桌面版对齐；设置页可覆盖主 API 为远程地址（逃生舱）。纯 Web 版与桌面版流程完全不受影响。
+Capacitor WebView 壳复用同一套UI，并在应用内嵌 Node.js 运行时（`@choreruiz/capacitor-node-js`，Node 18）本地运行 api-enhanced（监听 `127.0.0.1` 随机端口），架构与桌面版对齐；设置页可覆盖主 API 为远程地址。
 
 ```bash
 # 环境依赖：JDK 21、Android SDK cmdline-tools（platform-tools / platforms / build-tools），手机开启 USB 调试
@@ -119,6 +111,7 @@ npm run mobile:build
 - 锁屏 / 后台播放会中断（前台服务 + MediaSession 为二期目标）
 - Node 18 已 EOL（nodejs-mobile 上游停维护）；架构上已隔离出可替换的运行时边界，后续可切换 NDK 自编译官方 Node
 - `npm run mobile:build` 跑完后 `dist` 为「桌面模式」，跑 Web E2E 前须重新 `npm run build`
+- 移动端仍不成熟，请酌情使用
 
 ## 🧪 可用脚本
 
@@ -142,11 +135,11 @@ npm run mobile:build
 
 ```
 src/
-├── api/          # 唯一网络层：主 API（mainApi）
+├── api/          # 网络层
 ├── player/       # 播放引擎（engine.ts）与下一曲预缓存（precache.ts）
 ├── stores/       # Pinia：auth / player / settings / toast
 ├── composables/  # 写操作守卫、全局键盘快捷键、播放设备管理等
-├── components/   # layout / music / player / ui 组件；图标统一走 AppIcon 内联 SVG
+├── components/   # layout / music / player / ui 组件
 ├── views/        # 路由页面（发现、搜索、FM、歌单、专辑、歌手、登录等）
 ├── config/       # 音质档位、码率映射等常量
 ├── utils/        # 下载、格式化、歌词解析、桌面桥接检测
