@@ -37,8 +37,9 @@ jobs:
           sudo sysctl -w kernel.unprivileged_userns_clone=1
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       # flatpak/flatpak-builder：electron-builder flatpak 目标依赖（ubuntu 镜像不含 builder）
+      # libarchive-tools：fpm 打 pacman 包内部调用 bsdtar（缺失时 exit 127）
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
+        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder libarchive-tools
       # flatpak-bundler 假设 flathub 源已配置（runner 上为空），否则 runtime 引用解析失败
       # "No remote refs found"；system/user 双层配置以覆盖其安装路径
       - if: runner.os == 'Linux'
