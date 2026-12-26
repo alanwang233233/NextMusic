@@ -14,7 +14,7 @@ test.describe('预缓存（播放进度过半自动触发）', () => {
     await expect(page.getByTestId('play-toggle')).toHaveAttribute('aria-label', '暂停', { timeout: 20_000 })
 
     // 进度过半后预缓存 Song B：走 JSON 直链（/song/url/v1 非 302）拉取 Blob
-    // （A 首播自身也走 mainJson 直链，故必须按 B 的 id 计数轮询）
+    // （A 首播自身走 main302，故必须按 B 的 id 计数轮询）
     await expect
       .poll(() => state.songJsonCallsById[102] ?? 0, { timeout: 20_000 })
       .toBeGreaterThanOrEqual(1)

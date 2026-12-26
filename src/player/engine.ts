@@ -2,7 +2,7 @@ import { getCookie, requireMainApiBase } from '@/api/http'
 import { fetchSongDirectUrl, isSongUnblockEnabled } from '@/api/song'
 import type { Song, UrlSource } from '@/types/models'
 
-/** 播放降级链：0) 预缓存命中 1) JSON 直链（解灰开启时，携带 unblock） 2) 302 端点 */
+/** 播放降级链：0) 预缓存命中 1) 302 端点 2) JSON 直链（解灰开启时，携带 unblock） */
 export type AttemptKind = 'main302' | 'mainJson' | 'preloaded'
 
 export const ATTEMPT_CHAIN: AttemptKind[] = ['main302']
@@ -37,8 +37,8 @@ export interface UrlResolution {
 
 /**
  * 对单次尝试求值：
- * - mainJson：主 API JSON 直链（解灰开启时服务端尝试换取完整音频）；试听片段或无链接则推进下一候选
  * - main302：直接返回 302 地址，由 audio 元数据校验
+ * - mainJson：主 API JSON 直链（解灰开启时服务端尝试换取完整音频）；试听片段或无链接则推进下一候选
  */
 export async function resolveAttempt(kind: AttemptKind, song: Song, level: string): Promise<UrlResolution> {
   if (kind === 'mainJson') {
@@ -146,11 +146,11 @@ export class PlayerEngine {
     this.currentSong = song
     this.level = level
     this.preloadedFirst = preloaded ?? null
-    // 解灰开启时在常规链路前插入 JSON 直链候选（携带 unblock=true，服务端尝试换取完整音频）
+    // 解灰开启时在常规链路后追加 JSON 直链候选（携带 unblock=true，服务端尝试换取完整音频）
     this.chain = [
       ...(preloaded ? ['preloaded' as AttemptKind] : []),
-      ...(isSongUnblockEnabled() ? (['mainJson'] as AttemptKind[]) : []),
       ...ATTEMPT_CHAIN,
+      ...(isSongUnblockEnabled() ? (['mainJson'] as AttemptKind[]) : []),
     ]
     this.chainIndex = 0
     this.activeSourceValue = null

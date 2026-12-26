@@ -131,7 +131,7 @@ describe('main302Url', () => {
 })
 
 describe('ATTEMPT_CHAIN', () => {
-  it('常规降级顺序：302（解灰候选项由 play 按开关动态前插）', () => {
+  it('常规降级顺序：302（解灰候选项由 play 按开关动态追加）', () => {
     expect(ATTEMPT_CHAIN).toEqual<AttemptKind[]>(['main302'])
   })
 })
@@ -168,36 +168,50 @@ describe('PlayerEngine 降级链', () => {
     expect(fetchSongDirectUrlMock).not.toHaveBeenCalled()
   })
 
-  it('解灰开启：首个尝试为 JSON 直链且携带 unblock=true', async () => {
+  it('解灰开启：首个尝试仍为 302，不请求 JSON 直链', async () => {
     unblockEnabledMock.mockReturnValue(true)
-    console.log('DEBUG mock-is-fn=', vi.isMockFunction(isSongUnblockEnabled), 'impl-return=', isSongUnblockEnabled())
     const { callbacks, resolvedUrls, failed } = makeCallbacks()
     const engine = new PlayerEngine(callbacks)
     fake = engine.audio as unknown as FakeAudio
 
     await engine.play(song, 'exhigh')
-    expect(resolvedUrls[0]).toBe('https://cdn.example/json-42.flac')
+    expect(resolvedUrls[0]).toContain('/song/url/v1/302?id=42&level=exhigh')
     expect(failed).toHaveLength(0)
-    expect(fetchSongDirectUrlMock).toHaveBeenCalledWith(42, 'exhigh')
-    // unblock 参数在 mainApi 层附加（见 song-unblock.spec），此处验证 JSON 候选确实被消费
+    expect(fetchSongDirectUrlMock).not.toHaveBeenCalled()
     expect(resolvedUrls).toHaveLength(1)
   })
 
-  it('解灰开启：JSON 直链失败后回退 302', async () => {
+  it('解灰开启：302 失败后回退 JSON 直链', async () => {
     unblockEnabledMock.mockReturnValue(true)
-    fetchSongDirectUrlMock.mockRejectedValue(new Error('解灰直链不可用'))
     const { callbacks, resolvedUrls } = makeCallbacks()
     const engine = new PlayerEngine(callbacks)
     fake = engine.audio as unknown as FakeAudio
 
     await engine.play(song, 'exhigh')
-    // 失败的尝试不触发 onResolved：JSON 候选不可用时直接推进，成功解析的只有 302
-    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(1))
+    fake.currentSrc = fake.src
+    fake.dispatch('error')
+    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(2))
     expect(resolvedUrls[0]).toContain('/song/url/v1/302?id=42&level=exhigh')
+    expect(resolvedUrls[1]).toBe('https://cdn.example/json-42.flac')
     expect(fetchSongDirectUrlMock).toHaveBeenCalledWith(42, 'exhigh')
   })
 
-  it('解灰开启：JSON 返回试听片段（freeTrialInfo）时回退 302', async () => {
+  it('解灰开启：302 时长过短（试听片段）时回退 JSON 直链', async () => {
+    unblockEnabledMock.mockReturnValue(true)
+    const { callbacks, resolvedUrls, failed } = makeCallbacks()
+    const engine = new PlayerEngine(callbacks)
+    fake = engine.audio as unknown as FakeAudio
+
+    await engine.play(song, 'exhigh')
+    fake.currentSrc = fake.src
+    fake.duration = 30
+    fake.dispatch('loadedmetadata')
+    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(2))
+    expect(resolvedUrls[1]).toBe('https://cdn.example/json-42.flac')
+    expect(failed).toHaveLength(0)
+  })
+
+  it('解灰开启：JSON 返回试听片段（末位候选不可用）时回调 onFailed', async () => {
     unblockEnabledMock.mockReturnValue(true)
     fetchSongDirectUrlMock.mockResolvedValue({
       id: 42, url: 'https://cdn.example/trial.mp3', freeTrialInfo: { start: 0, end: 30 },
@@ -207,23 +221,25 @@ describe('PlayerEngine 降级链', () => {
     fake = engine.audio as unknown as FakeAudio
 
     await engine.play(song, 'exhigh')
-    // 试听片段候选不触发 onResolved，直接推进 302
-    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(1))
-    expect(resolvedUrls[0]).toContain('/song/url/v1/302?id=42&level=exhigh')
-    expect(failed).toHaveLength(0)
+    fake.currentSrc = fake.src
+    fake.dispatch('error')
+    await vi.waitFor(() => expect(failed).toHaveLength(1))
+    expect(resolvedUrls).toHaveLength(1)
+    expect(fetchSongDirectUrlMock).toHaveBeenCalledWith(42, 'exhigh')
   })
 
-  it('解灰开启：JSON 返回空 url（灰曲未解锁）时回退 302', async () => {
+  it('解灰开启：JSON 返回空 url（末位候选不可用）时回调 onFailed', async () => {
     unblockEnabledMock.mockReturnValue(true)
     fetchSongDirectUrlMock.mockResolvedValue({ id: 42, url: null })
-    const { callbacks, resolvedUrls } = makeCallbacks()
+    const { callbacks, resolvedUrls, failed } = makeCallbacks()
     const engine = new PlayerEngine(callbacks)
     fake = engine.audio as unknown as FakeAudio
 
     await engine.play(song, 'exhigh')
-    // 空 url 候选不触发 onResolved，直接推进 302
-    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(1))
-    expect(resolvedUrls[0]).toContain('/song/url/v1/302?id=42&level=exhigh')
+    fake.currentSrc = fake.src
+    fake.dispatch('error')
+    await vi.waitFor(() => expect(failed).toHaveLength(1))
+    expect(resolvedUrls).toHaveLength(1)
     expect(fetchSongDirectUrlMock).toHaveBeenCalledWith(42, 'exhigh')
   })
 
@@ -265,7 +281,7 @@ describe('PlayerEngine 降级链', () => {
     fake.currentSrc = fake.src // 浏览器已选中当前资源
     fake.dispatch('error')
     await vi.waitFor(() => expect(resolvedUrls).toHaveLength(2))
-    expect(resolvedUrls[1]).toContain('/song/url/v1/302?id=42')
+    expect(resolvedUrls[1]).toBe('https://cdn.example/json-42.flac')
   })
 
   it('旧歌曲残留的 loadedmetadata（时长过短）不会影响新歌', async () => {
@@ -331,20 +347,25 @@ describe('PlayerEngine 预缓存命中', () => {
     expect(resolvedUrls[1]).toContain('/song/url/v1/302?id=42&level=exhigh')
   })
 
-  it('解灰开启时 preloaded 失败后先试 JSON 直链再 302', async () => {
+  it('解灰开启时 preloaded 失败后先试 302 再回退 JSON 直链', async () => {
     unblockEnabledMock.mockReturnValue(true)
     const { callbacks, resolvedUrls } = makeCallbacks()
     const engine = new PlayerEngine(callbacks)
     const fakeAudio = engine.audio as unknown as FakeAudio
 
-    fetchSongDirectUrlMock.mockRejectedValue(new Error('解灰直链不可用'))
     await engine.play(song, 'exhigh', { url: 'https://precache.example/42.mp3', source: 'main302' })
     fakeAudio.currentSrc = 'https://precache.example/42.mp3'
     fakeAudio.dispatch('error')
-    // 预缓存成功解析（onResolved）→ 失败推进；JSON 候选失败不触发 onResolved → 成功解析的只有 302
+    // 预缓存失败推进 302；302 再失败后回退 JSON 直链
     await vi.waitFor(() => expect(resolvedUrls).toHaveLength(2))
     expect(resolvedUrls[0]).toBe('https://precache.example/42.mp3')
     expect(resolvedUrls[1]).toContain('/song/url/v1/302?id=42&level=exhigh')
+    expect(fetchSongDirectUrlMock).not.toHaveBeenCalled()
+
+    fakeAudio.currentSrc = fakeAudio.src
+    fakeAudio.dispatch('error')
+    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(3))
+    expect(resolvedUrls[2]).toBe('https://cdn.example/json-42.flac')
     expect(fetchSongDirectUrlMock).toHaveBeenCalledWith(42, 'exhigh')
   })
 })
