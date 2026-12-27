@@ -86,6 +86,8 @@ function createWindow(mainApiBase: string): void {
     minWidth: 960,
     minHeight: 640,
     show: false,
+    // Windows/Linux 窗口与任务栏图标（macOS 由打包 icns 决定）；图标随 dist 一起进 asar
+    icon: path.join(DIST_DIR, 'icons', 'icon-512.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

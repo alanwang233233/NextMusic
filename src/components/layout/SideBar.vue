@@ -38,9 +38,7 @@ async function onLogout() {
 <template>
   <aside class="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-zinc-800/70 bg-zinc-950">
     <div class="flex items-center gap-2.5 px-5 py-5">
-      <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-950/60">
-        <AppIcon name="disc" :size="20" />
-      </span>
+      <img src="/icons/logo-128.png" alt="NextMusic" class="h-9 w-9 rounded-xl shadow-lg shadow-primary-950/60" />
       <span class="text-lg font-bold tracking-wide text-white">NextMusic</span>
     </div>
 

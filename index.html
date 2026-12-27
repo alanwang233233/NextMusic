@@ -5,15 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="NextMusic - 基于网易云音乐的纯客户端音乐播放器" />
+    <meta name="theme-color" content="#dc2626" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/icons/logo-128.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>NextMusic</title>
   </head>
   <body class="bg-zinc-950">
     <div id="app">
       <!-- 静态启动屏：安卓上依赖树解包 + Node 启动期间（Vue 挂载前）的视觉占位；Web 上随挂载即被替换 -->
       <div class="flex min-h-screen flex-col items-center justify-center gap-3 bg-zinc-950">
-        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-950/60">
-          <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
-        </div>
+        <img src="/icons/logo-128.png" alt="NextMusic" class="h-12 w-12 rounded-xl shadow-lg shadow-primary-950/60" />
         <div class="text-sm text-zinc-400">NextMusic · 正在启动本地服务…</div>
         <div class="text-xs text-zinc-600">首次启动需解包服务组件，可能需要约半分钟</div>
       </div>
