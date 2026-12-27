@@ -13,7 +13,12 @@ const config: CapacitorConfig = {
   appName: 'NextMusic',
   webDir: 'dist',
   server: { androidScheme: 'http', allowMixedContent: true },
-  plugins: { CapacitorNodeJS: { nodeDir: 'nodejs', startMode: 'manual' } },
+  plugins: {
+    CapacitorNodeJS: { nodeDir: 'nodejs', startMode: 'manual' },
+    // 深色界面使用浅色状态栏/导航栏图标；首帧即按 cover 处理避免 inset 布局跳动
+    // （insetsHandling 默认 css：WebView 140+ 透传 env()/注入变量，旧内核走原生 padding）
+    SystemBars: { style: 'DARK', initialViewportFitValueHint: 'cover' },
+  },
 }
 
 export default config

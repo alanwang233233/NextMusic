@@ -239,10 +239,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 px-4 py-10">
+  <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 px-4 pb-[calc(2.5rem_+_var(--safe-bottom,0px))] pt-[calc(2.5rem_+_var(--safe-top,0px))]">
     <!-- 返回上一页 -->
     <button
-      class="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900/70 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+      class="absolute left-[calc(1rem_+_var(--safe-left,0px))] top-[calc(1rem_+_var(--safe-top,0px))] flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900/70 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
       aria-label="返回"
       data-testid="login-back"
       @click="goBack"
@@ -252,9 +252,7 @@ onBeforeUnmount(() => {
     <div class="w-full max-w-md">
       <!-- 品牌区 -->
       <div class="mb-8 text-center">
-        <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-xl shadow-primary-950/70">
-          <AppIcon name="disc" :size="30" />
-        </span>
+        <img src="/icons/logo-128.png" alt="NextMusic" class="mx-auto mb-4 block h-14 w-14 rounded-2xl shadow-xl shadow-primary-950/70" />
         <h1 class="text-2xl font-bold tracking-wide text-white">NextMusic</h1>
         <p class="mt-1.5 text-xs text-zinc-500">支持手机、邮箱、扫码、虚拟登录与游客模式</p>
       </div>

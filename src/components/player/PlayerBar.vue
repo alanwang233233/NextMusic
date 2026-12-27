@@ -76,7 +76,7 @@ function setVolume(v: number) {
   <Transition name="player">
     <div
       v-if="player.hasCurrent"
-      class="fixed inset-x-0 bottom-[3.4rem] z-50 lg:inset-x-auto lg:right-0 lg:bottom-0 lg:left-56"
+      class="fixed inset-x-0 bottom-[calc(3.4rem_+_var(--safe-bottom,0px))] z-50 lg:inset-x-auto lg:right-0 lg:bottom-0 lg:left-56"
       data-testid="player-bar"
     >
       <div class="mx-auto max-w-6xl px-2 sm:px-4">

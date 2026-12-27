@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 </script>
 
 <template>
-  <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800/70 bg-zinc-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+  <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-800/70 bg-zinc-950/95 pb-safe backdrop-blur lg:hidden">
     <div class="flex">
       <RouterLink
         v-for="item in NAV_ITEMS"

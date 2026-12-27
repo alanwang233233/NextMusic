@@ -91,3 +91,31 @@ input[type='range'].player-range::-moz-range-thumb {
   color: #fecaca;
   font-weight: 600;
 }
+
+/*
+ * 安全区（状态栏 / 刘海 / 挖孔 / 底部手势条）。
+ * iOS Safari、WebView ≥140 等标准环境由 env(safe-area-inset-*) 提供；
+ * Capacitor SystemBars 插件（insetsHandling=css）在透传模式还会注入
+ * --safe-area-inset-*。两者任一有效即取到真实 inset，缺失时回退 0px。
+ * 旧 WebView 走 Capacitor 原生 padding 分支，注入变量为 0，此处不重复留白。
+ * 放在 Tailwind utilities 之后（非 @layer），确保覆盖冲突的 padding 工具类。
+ */
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+}
+
+.pt-safe {
+  padding-top: var(--safe-top, 0px);
+}
+.pb-safe {
+  padding-bottom: var(--safe-bottom, 0px);
+}
+.pl-safe {
+  padding-left: var(--safe-left, 0px);
+}
+.pr-safe {
+  padding-right: var(--safe-right, 0px);
+}

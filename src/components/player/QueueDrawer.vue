@@ -12,7 +12,7 @@ const player = usePlayerStore()
   <Teleport to="body">
     <Transition name="drawer">
       <div v-if="player.showQueue" class="fixed inset-0 z-[105]" @click.self="player.showQueue = false">
-        <div class="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-zinc-800 bg-zinc-950/95 shadow-2xl shadow-black/60 backdrop-blur">
+        <div class="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-zinc-800 bg-zinc-950/95 pb-safe pt-safe shadow-2xl shadow-black/60 backdrop-blur">
           <div class="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
             <h3 class="text-sm font-semibold text-white">播放队列（{{ player.queue.length }}）</h3>
             <button class="btn-icon" aria-label="关闭队列" @click="player.showQueue = false">
