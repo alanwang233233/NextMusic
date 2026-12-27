@@ -156,7 +156,7 @@ function toggleLike() {
           <div class="absolute inset-0 bg-gradient-to-b from-zinc-950/40 via-zinc-950/70 to-zinc-950" />
         </div>
 
-        <div class="relative flex h-full flex-col pb-safe pt-safe">
+        <div class="relative flex h-full flex-col pb-safe pl-safe pr-safe pt-safe">
           <!-- 顶栏 -->
           <div class="flex items-center justify-between px-4 py-3.5 sm:px-6">
             <button class="btn-icon" aria-label="收起" data-testid="close-now-playing" @click="onClose">

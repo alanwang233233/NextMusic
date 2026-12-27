@@ -37,7 +37,7 @@ async function onLogout() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-zinc-800/70 bg-zinc-950/90 pt-safe backdrop-blur">
+  <header class="sticky top-0 z-40 border-b border-zinc-800/70 bg-zinc-950/90 pl-safe pr-safe pt-safe backdrop-blur">
     <div class="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
       <!-- 移动端 logo -->
       <RouterLink to="/" class="flex items-center gap-2 lg:hidden">

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 旧版 Android（API 24~30）冷启动窗口背景：深色底 + 居中按原尺寸绘制 splash 位图（不拉伸变形）；
+     Android 12+ 由 windowSplashScreenBackground 与系统 SplashScreen 接管 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash" />
+    </item>
+</layer-list>

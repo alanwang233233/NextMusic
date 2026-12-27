@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 px-4 pb-[calc(2.5rem_+_var(--safe-bottom,0px))] pt-[calc(2.5rem_+_var(--safe-top,0px))]">
+  <div class="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-950 via-primary-950/20 to-zinc-950 pb-[calc(2.5rem_+_var(--safe-bottom,0px))] pl-[max(1rem,var(--safe-left,0px))] pr-[max(1rem,var(--safe-right,0px))] pt-[calc(2.5rem_+_var(--safe-top,0px))]">
     <!-- 返回上一页 -->
     <button
       class="absolute left-[calc(1rem_+_var(--safe-left,0px))] top-[calc(1rem_+_var(--safe-top,0px))] flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900/70 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"

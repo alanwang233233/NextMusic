@@ -17,10 +17,10 @@
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <!-- 冷启动窗口：深色底 + 品牌 Logo 启动屏（各密度 drawable-*/splash.png） -->
-        <item name="android:windowBackground">@drawable/splash</item>
+        <!-- 冷启动窗口：深色底 + 居中品牌 Logo 启动屏（各密度 drawable-*/splash.png；
+             旧系统居中绘制不拉伸，Android 12+ 走系统 SplashScreen） -->
+        <item name="android:windowBackground">@drawable/splash_window</item>
         <!-- Android 12+ 系统 SplashScreen：深色背景，图标默认使用应用自适应图标 -->
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="android:background">@drawable/splash</item>
     </style>
 </resources>

@@ -12,8 +12,6 @@
 from __future__ import annotations
 
 import io
-import math
-import os
 import struct
 from pathlib import Path
 
@@ -58,11 +56,12 @@ def extract_foreground() -> Image.Image:
     return img.crop((max(0, x0 - pad), max(0, y0 - pad), min(img.width, x1 + pad), min(img.height, y1 + pad)))
 
 
-FG_N = extract_foreground()
-SRC_SIZE = Image.open(SOURCE).size[0]
+FG_N: Image.Image | None = None
+SRC_SIZE = 0
 
 
 def resize_n(target_h: int) -> Image.Image:
+    assert FG_N is not None
     w = max(1, round(FG_N.width * target_h / FG_N.height))
     return FG_N.resize((w, target_h), Image.Resampling.LANCZOS)
 
@@ -160,9 +159,9 @@ def build_android() -> None:
         base.mkdir(parents=True, exist_ok=True)
         icon_on_red(legacy, radius_ratio=0.22, n_ratio=0.60).save(base / "ic_launcher.png", "PNG", optimize=True)
         icon_on_red(legacy, shape="circle", n_ratio=0.56).save(base / "ic_launcher_round.png", "PNG", optimize=True)
-        # 自适应前景：透明底，N 全部像素落在 66/108dp 安全圆内
+        # 自适应前景：透明底，N 全部像素落在 66/108dp 安全圆内（0.44 预留约 5% 余量，防重采样差异）
         canvas = Image.new("RGBA", (fg, fg), (0, 0, 0, 0))
-        n = resize_n(round(fg * 0.46))
+        n = resize_n(round(fg * 0.44))
         canvas.alpha_composite(n, (round(fg / 2 - n.width / 2), round(fg / 2 - n.height / 2)))
         arr = np.array(canvas)
         ys, xs = np.where(arr[:, :, 3] > 32)
@@ -197,8 +196,11 @@ def build_android() -> None:
 
 
 def main() -> None:
+    global FG_N, SRC_SIZE
     if not SOURCE.exists():
         raise SystemExit(f"缺少源图：{SOURCE}")
+    SRC_SIZE = Image.open(SOURCE).size[0]
+    FG_N = extract_foreground()
     build_web()
     build_electron()
     build_android()

@@ -45,6 +45,7 @@ const MIME_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
@@ -79,6 +80,11 @@ function serveDist(request: Request): Promise<Response> {
 let mainWindow: BrowserWindow | null = null
 let quitting = false
 
+// 打包后图标随 dist 进 asar；开发模式（desktop:dev 只起 vite dev server，不产出 dist）回退仓库 assets
+const windowIcon = app.isPackaged
+  ? path.join(DIST_DIR, 'icons', 'icon-512.png')
+  : path.resolve(__dirname, '../../assets/icon.png')
+
 function createWindow(mainApiBase: string): void {
   const win = new BrowserWindow({
     width: 1200,
@@ -86,8 +92,8 @@ function createWindow(mainApiBase: string): void {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    // Windows/Linux 窗口与任务栏图标（macOS 由打包 icns 决定）；图标随 dist 一起进 asar
-    icon: path.join(DIST_DIR, 'icons', 'icon-512.png'),
+    // Windows/Linux 窗口与任务栏图标（macOS 由打包 icns 决定）
+    icon: windowIcon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

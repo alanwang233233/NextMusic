@@ -60,37 +60,39 @@ describe('移动端安全区适配', () => {
     vi.clearAllMocks()
   })
 
-  it('TopBar 头部消费顶部安全区', () => {
+  it('TopBar 头部消费全部方向安全区', () => {
     const wrapper = mount(TopBar, { global: { stubs } })
-    expect(wrapper.find('header').classes()).toContain('pt-safe')
+    const classes = wrapper.find('header').classes()
+    expect(classes).toEqual(expect.arrayContaining(['pt-safe', 'pl-safe', 'pr-safe']))
   })
 
-  it('BottomNav 消费底部安全区', () => {
+  it('BottomNav 消费底部与左右安全区', () => {
     const wrapper = mount(BottomNav, { global: { stubs } })
-    expect(wrapper.find('nav').classes()).toContain('pb-safe')
+    const classes = wrapper.find('nav').classes()
+    expect(classes).toEqual(expect.arrayContaining(['pb-safe', 'pl-safe', 'pr-safe']))
   })
 
-  it('NowPlaying 全屏容器消费上下安全区', () => {
+  it('NowPlaying 全屏容器消费全部方向安全区', () => {
     const player = usePlayerStore()
     player.playQueue([makeSong(1)], 0)
     player.showNowPlaying = true
     const wrapper = mount(NowPlaying, { global: { stubs } })
     const container = wrapper.find('[data-testid="now-playing"] .pt-safe')
     expect(container.exists()).toBe(true)
-    expect(container.classes()).toContain('pb-safe')
+    expect(container.classes()).toEqual(expect.arrayContaining(['pb-safe', 'pl-safe', 'pr-safe']))
   })
 
-  it('QueueDrawer 抽屉面板消费上下安全区', () => {
+  it('QueueDrawer 抽屉面板消费全部方向安全区', () => {
     const player = usePlayerStore()
     player.playQueue([makeSong(1)], 0)
     player.showQueue = true
     const wrapper = mount(QueueDrawer, { global: { stubs } })
     const panel = wrapper.find('.pt-safe')
     expect(panel.exists()).toBe(true)
-    expect(panel.classes()).toContain('pb-safe')
+    expect(panel.classes()).toEqual(expect.arrayContaining(['pb-safe', 'pl-safe', 'pr-safe']))
   })
 
-  it('style.css 定义同时兼容 env() 与 Capacitor 注入变量的安全区变量与工具类', () => {
+  it('style.css 定义同时兼容 env() 与 Capacitor 注入变量的安全区变量（含旧内核 0px 兜底）与工具类', () => {
     const css = readRepoFile('src/style.css')
     for (const token of [
       '--safe-top:',
@@ -103,21 +105,32 @@ describe('移动端安全区适配', () => {
       '.pb-safe',
       '.pl-safe',
       '.pr-safe',
+      '@supports (top: max(0px, 0px))',
     ]) {
       expect(css).toContain(token)
     }
+    // 旧内核不支持 max() 时变量仍有 0px 兜底（避免 calc 引用失效导致定位属性失效）
+    expect(css).toMatch(/--safe-top:\s*0px/)
   })
 
-  it('LoginView 返回按钮与根容器避开安全区', () => {
+  it('LoginView 返回按钮与根容器避开四向安全区', () => {
     const src = readRepoFile('src/views/LoginView.vue')
     expect(src).toContain('--safe-top')
     expect(src).toContain('--safe-left')
+    expect(src).toContain('--safe-right')
     expect(src).toContain('pt-[calc(')
   })
 
-  it('PlayerBar 移动端位置叠加底部安全区（不随 BottomNav 增高而重叠）', () => {
+  it('ToastHost 顶部偏移叠加状态栏安全区（避免被刘海/通知栏遮挡）', () => {
+    const src = readRepoFile('src/components/ui/ToastHost.vue')
+    expect(src).toMatch(/top-\[calc\(1rem_?\+_?var\(--safe-top/)
+  })
+
+  it('PlayerBar 移动端位置叠加底部安全区并避开左右安全区', () => {
     const src = readRepoFile('src/components/player/PlayerBar.vue')
     expect(src).toMatch(/bottom-\[calc\(3\.4rem_?\+_?var\(--safe-bottom/)
+    expect(src).toContain('pl-safe')
+    expect(src).toContain('pr-safe')
   })
 
   it('Capacitor SystemBars 配置为深色样式且首帧 viewport-fit=cover', () => {

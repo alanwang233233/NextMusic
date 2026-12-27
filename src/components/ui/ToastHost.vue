@@ -14,7 +14,7 @@ const COLOR_MAP = {
 
 <template>
   <Teleport to="body">
-    <div class="pointer-events-none fixed inset-x-0 top-4 z-[120] flex flex-col items-center gap-2 px-4">
+    <div class="pointer-events-none fixed inset-x-0 top-[calc(1rem_+_var(--safe-top,0px))] z-[120] flex flex-col items-center gap-2 px-4">
       <TransitionGroup name="toast">
         <div
           v-for="item in toast.items"

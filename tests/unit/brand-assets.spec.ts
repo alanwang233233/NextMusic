@@ -213,20 +213,21 @@ describe('品牌 Logo 全平台资源', () => {
       const cx = fg / 2
       const cy = fg / 2
       let opaquePixels = 0
+      let worst = 0
+      let worstPixel = ''
       for (let y = 0; y < fg; y++) {
         for (let x = 0; x < fg; x++) {
-          const [r, g, b, a] = pixel(foreground, x, y)
-          if (a > 32) {
+          if (pixel(foreground, x, y)[3] > 32) {
             opaquePixels++
-            const dx = x + 0.5 - cx
-            const dy = y + 0.5 - cy
-            expect(
-              Math.hypot(dx, dy) <= radius + 1,
-              `${density} foreground 像素 (${x},${y}) rgba(${r},${g},${b},${a}) 超出安全圆`,
-            ).toBe(true)
+            const dist = Math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if (dist > worst) {
+              worst = dist
+              worstPixel = `(${x},${y})`
+            }
           }
         }
       }
+      expect(worst, `${density} 最远不透明像素 ${worstPixel} 距中心 ${worst.toFixed(2)} > 安全圆 ${radius.toFixed(2)}`).toBeLessThanOrEqual(radius)
       expect(opaquePixels, `${density} foreground 应有可见图形`).toBeGreaterThan(fg * fg * 0.05)
     }
   })
@@ -268,18 +269,29 @@ describe('品牌 Logo 全平台资源', () => {
     }
   })
 
-  it('Android 颜色与启动主题 XML 已接线', () => {
+  it('Android 颜色与启动主题 XML 已接线（旧系统用居中 layer-list 防拉伸）', () => {
     expect(readRepo('android/app/src/main/res/values/ic_launcher_background.xml').toLowerCase()).toContain('#dc2626')
     const colors = readRepo('android/app/src/main/res/values/colors.xml')
     expect(colors).toContain('splash_background')
     expect(colors.toUpperCase()).toContain('#09090B')
     const styles = readRepo('android/app/src/main/res/values/styles.xml')
     expect(styles).toContain('windowSplashScreenBackground')
-    expect(styles).toContain('android:windowBackground')
+    expect(styles).toContain('@drawable/splash_window')
+    const windowBg = readRepo('android/app/src/main/res/drawable/splash_window.xml')
+    expect(windowBg).toContain('<layer-list')
+    expect(windowBg).toContain('@color/splash_background')
+    expect(windowBg).toContain('android:gravity="center"')
+    expect(windowBg).toContain('@drawable/splash')
   })
 
-  it('Electron 主进程为窗口接线图标', () => {
-    expect(readRepo('electron/src/main.ts')).toMatch(/icon:\s*.*icons/)
+  it('Electron 主进程为窗口接线图标（打包用 dist 图标、dev 用仓库 assets）并识别 webmanifest', () => {
+    const main = readRepo('electron/src/main.ts')
+    expect(main).toContain('app.isPackaged')
+    expect(main).toMatch(/icon:\s*windowIcon/)
+    expect(main).toContain('assets/icon.png')
+    expect(main).toContain("'icons', 'icon-512.png'")
+    expect(main).toContain("'.webmanifest'")
+    expect(main).toContain('application/manifest+json')
   })
 
   it('生成脚本可从源图重生成（避免旧占位脚本覆盖正式图标）', () => {
