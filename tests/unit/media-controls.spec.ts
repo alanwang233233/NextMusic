@@ -365,6 +365,36 @@ describe('媒体命令分发与 100ms 去重', () => {
     expect(onStop).toHaveBeenCalledTimes(1)
   })
 
+  it('播放/暂停/切换共用去重族：pause 后 50ms 内 toggle/play 被去重，150ms 后正常执行', () => {
+    setActivePinia(createPinia())
+    const player = usePlayerStore()
+    player.playQueue([makeSong(1), makeSong(2)], 0)
+    player.playing = true
+    let fakeNow = 10_000
+    const onStop = vi.fn()
+    const dispatch = createMediaCommandHandler({ getPlayer: () => player, now: () => fakeNow, onStop })
+
+    dispatch('pause')
+    expect(fakeEngine.pause).toHaveBeenCalledTimes(1)
+    expect(player.playing).toBe(false)
+
+    // 双通道毫秒级先后到达：Chromium 发 pause，Electron 全局媒体键发 toggle
+    fakeNow += 50
+    dispatch('toggle')
+    dispatch('play')
+    expect(fakeEngine.resume).not.toHaveBeenCalled()
+    expect(player.playing).toBe(false)
+
+    // 其他命令族仍互不吞
+    dispatch('stop')
+    expect(onStop).toHaveBeenCalledTimes(1)
+
+    // 去重窗口过后 toggle 正常恢复
+    fakeNow += 150
+    dispatch('toggle')
+    expect(fakeEngine.resume).toHaveBeenCalledTimes(1)
+  })
+
   it('空队列时 next/prev 不动作', () => {
     setActivePinia(createPinia())
     const player = usePlayerStore()

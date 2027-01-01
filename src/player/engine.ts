@@ -102,7 +102,11 @@ export class PlayerEngine {
         this.advance('音源时长过短（试听片段）')
       }
     })
-    this.audio.addEventListener('playing', () => this.onPlaybackResumed())
+    this.audio.addEventListener('playing', () => {
+      // 暂停/停止后排队到达的 playing 不得把播放态翻回 true（防止会话被重新激活）
+      if (this.userPaused) return
+      this.onPlaybackResumed()
+    })
     this.audio.addEventListener('canplay', () => {
       // 数据就绪只清缓冲，不代表真正开始播放（暂停期间或自动播放被拒时也会派发 canplay）
       if (!this.isEventForCurrentAttempt()) return
@@ -241,10 +245,13 @@ export class PlayerEngine {
     this.audio.pause()
   }
 
-  /** 幂等恢复：尚未解析出地址则重新走链路，已挂 src 则直接起播当前曲 */
+  /**
+   * 幂等恢复：尚未解析出地址、或当前 token 的链路已耗尽（失败地址不可再播）则重新走链路，
+   * 已挂可用 src 则直接起播当前曲
+   */
   resume(): void {
     this.userPaused = false
-    if (this.currentSong && !this.pendingUrl) {
+    if (this.currentSong && (!this.pendingUrl || this.failedToken === this.token)) {
       void this.play(this.currentSong, this.level, this.preloadedFirst ?? undefined)
       return
     }

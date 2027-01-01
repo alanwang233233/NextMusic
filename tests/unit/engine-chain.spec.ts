@@ -482,4 +482,39 @@ describe('PlayerEngine 幂等暂停/恢复与加载期取消', () => {
     engine.togglePlay()
     expect(fakeAudio.playAttempts).toBe(before + 1)
   })
+
+  it('链路耗尽 onFailed 后 resume 重新走降级链（不卡在失败地址）', async () => {
+    const { callbacks, resolvedUrls, failed } = makeCallbacks()
+    const engine = new PlayerEngine(callbacks)
+    const fakeAudio = engine.audio as unknown as FakeAudio
+
+    await engine.play(song, 'standard')
+    fakeAudio.currentSrc = fakeAudio.src
+    fakeAudio.dispatch('error')
+    await vi.waitFor(() => expect(failed).toHaveLength(1))
+    expect(resolvedUrls).toHaveLength(1)
+
+    const attemptsBefore = fakeAudio.playAttempts
+    engine.resume()
+    await vi.waitFor(() => expect(resolvedUrls).toHaveLength(2))
+    expect(resolvedUrls[1]).toContain('/song/url/v1/302?id=42&level=standard')
+    expect(fakeAudio.playAttempts).toBeGreaterThan(attemptsBefore)
+    expect(failed).toHaveLength(1)
+  })
+
+  it('userPaused 期间派发 playing 不触发 onPlaying，恢复后正常触发', async () => {
+    const onPlaying = vi.fn()
+    const base = makeCallbacks()
+    const engine = new PlayerEngine({ ...base.callbacks, onPlaying })
+    const fakeAudio = engine.audio as unknown as FakeAudio
+
+    await engine.play(song, 'exhigh')
+    engine.pause()
+    fakeAudio.dispatch('playing')
+    expect(onPlaying).not.toHaveBeenCalled()
+
+    engine.resume()
+    fakeAudio.dispatch('playing')
+    expect(onPlaying).toHaveBeenCalledTimes(1)
+  })
 })

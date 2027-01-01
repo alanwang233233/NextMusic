@@ -41,7 +41,19 @@ const MEMORY_TRIM_BACKGROUND = 40
 /** 未提供快进快退偏移时的默认步长（秒） */
 const DEFAULT_SEEK_OFFSET_SEC = 10
 
-const DISCRETE_COMMANDS = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'stop'])
+/**
+ * 离散命令去重键（按族归一）：play/pause/toggle 为同一物理“播放暂停”键的不同后缀
+ * （Chromium mediaSession 发 play/pause，Electron 全局媒体键发 toggle），共用一族；
+ * next/prev/stop 各自独立
+ */
+const DISCRETE_COMMAND_KEYS = new Map<string, string>([
+  ['play', 'transport-playpause'],
+  ['pause', 'transport-playpause'],
+  ['toggle', 'transport-playpause'],
+  ['next', 'next'],
+  ['prev', 'prev'],
+  ['stop', 'stop'],
+])
 const SEEK_COMMANDS = new Set(['seek', 'seekbackward', 'seekforward'])
 const WEB_ACTIONS: MediaSessionAction[] = [
   'play',
@@ -128,15 +140,15 @@ export function createMediaCommandHandler(
   options: MediaCommandHandlerOptions,
 ): (command: string, positionMs?: number, seekOffsetSec?: number) => void {
   const now = options.now ?? (() => Date.now())
-  let lastCommand: string | null = null
+  let lastKey: string | null = null
   let lastAt = 0
 
   return (command: string, positionMs?: number, seekOffsetSec?: number): void => {
-    const isDiscrete = DISCRETE_COMMANDS.has(command)
-    if (isDiscrete) {
+    const dedupKey = DISCRETE_COMMAND_KEYS.get(command)
+    if (dedupKey) {
       const at = now()
-      if (lastCommand === command && at - lastAt < COMMAND_DEDUP_MS) return
-      lastCommand = command
+      if (lastKey === dedupKey && at - lastAt < COMMAND_DEDUP_MS) return
+      lastKey = dedupKey
       lastAt = at
     } else if (!SEEK_COMMANDS.has(command)) {
       // 未知命令直接忽略，不占用去重窗口
