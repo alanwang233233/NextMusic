@@ -32,6 +32,10 @@ interface DesktopBridge {
   /** 登录态镜像到主进程文件（userData/nextmusic-auth.json）；载荷为 JSON 字符串。
    * 可选：安卓桥不注入（Android WebView localStorage 为沙盒内持久存储），缺省即跳过镜像 */
   setPersistedAuth?(raw: string): Promise<boolean>
+  /** 媒体状态同步到主进程（Windows 缩略图工具栏 / 系统媒体卡片）；可选：安卓桥与旧 preload 不注入 */
+  updateMediaState?(state: { hasTrack: boolean; playing: boolean; canPrev: boolean; canNext: boolean }): void
+  /** 主进程媒体命令（媒体键 / 缩略图按钮）回调；可选：安卓桥与旧 preload 不注入 */
+  onMediaCommand?(callback: (command: string, payload?: { positionMs?: number }) => void): void
 }
 
 interface Window {
