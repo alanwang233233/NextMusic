@@ -12,3 +12,5 @@ playwright-report/
 *.tsbuildinfo
 desktop-release/
 mobile-node/staging/
+
+.worktrees/
