@@ -220,7 +220,8 @@ export const usePlayerStore = defineStore('player', {
     /** 外部媒体控制恢复播放：幂等 */
     resume() {
       if (!this.hasCurrent) return
-      this.loading = true
+      // 已播放中重复调用不会再派发 playing 事件，只在未播放时置加载态，避免 loading 永久卡住
+      if (!this.playing) this.loading = true
       getEngine(engineCallbacksForStore()).resume()
     },
 

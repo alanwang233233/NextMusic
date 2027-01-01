@@ -505,4 +505,15 @@ describe('player store', () => {
     player.seekToMs(Number.NaN)
     expect(fakeEngine.seek).toHaveBeenCalledTimes(1)
   })
+
+  it('resume 在已播放中重复调用不重新置 loading（幂等，避免加载态卡死）', () => {
+    const player = usePlayerStore()
+    player.playQueue([makeSong(1)], 0)
+    player.playing = true
+    player.loading = false
+    player.resume()
+    player.resume()
+    expect(fakeEngine.resume).toHaveBeenCalledTimes(2)
+    expect(player.loading).toBe(false)
+  })
 })
