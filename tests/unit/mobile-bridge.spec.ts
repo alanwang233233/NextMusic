@@ -84,9 +84,7 @@ describe('initMobileBridge 移动桥初始化', () => {
     expect(typeof bridge?.setGeneralUnblock).toBe('function')
     expect(bridge?.setPersistedAuth).toBeUndefined()
     expect(bridge?.persistedAuth).toBeUndefined()
-    // TMPDIR 必须经 start options env 在 spawn 前注入：os.tmpdir() 于运行时
-    // bootstrap 期缓存，之后改 process.env 无效（设备实测 /tmp ENOENT）
-    expect(NodeJS.start).toHaveBeenCalledWith({ env: { TMPDIR: '/data/data/cn.nextmusic.app/files/nodejs/tmp' } })
+    expect(NodeJS.start).toHaveBeenCalledWith()
     // 快路径：http.ts 模块级基址先于桥安装求值（mobile.ts 静态 import 链），
     // onApiReady 必须无条件 applyMainApiBase，否则挂载后请求全部"服务未就绪"
     const http = await import('@/api/http')

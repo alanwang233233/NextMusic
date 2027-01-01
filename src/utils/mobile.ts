@@ -15,7 +15,7 @@ import { applyMainApiBase } from '@/api/http'
  * 插件 WebView 侧 API 形状（@choreruiz/capacitor-node-js dist/esm 类型实测）：
  * - send 用 { eventName, args: any[] }；addListener 回调收 { args: any[] }
  * - getDataPath 只存在于 node 侧 bridge（同步函数），WebView 侧无此方法——
- *   TMPDIR 由 node 入口经 bridge.getDataPath() 自设，start() 不传 env
+ *   TMPDIR 由插件原生按 cacheDir 设置（start() 不传 env），node 入口解析后覆写 os.tmpdir
  */
 interface NodeJsPlugin {
   start(options?: { nodeDir?: string; script?: string; args?: string[]; env?: Record<string, string | undefined> }): Promise<void>
@@ -26,14 +26,6 @@ interface NodeJsPlugin {
 
 /** 内嵌服务就绪门限：首启解包（数十 MB 依赖树）在低端机可能耗时较长（设计文档决策 3） */
 const READY_TIMEOUT_MS = 30_000
-
-/**
- * 内嵌 Node 运行时的 TMPDIR（应用沙盒 files/nodejs/tmp，appId 见 capacitor.config.ts）。
- * 必须经 start options env 在 spawn 前注入：os.tmpdir() 在运行时 bootstrap 期即缓存
- * TMPDIR，之后改 process.env 无效——设备实测缺省落到 /tmp 致 anonymous_token ENOENT。
- * WebView 侧无 getDataPath（仅 node 侧 bridge 有），目录由 node 入口 mkdirSync 创建。
- */
-const NODE_TMPDIR = '/data/data/cn.nextmusic.app/files/nodejs/tmp'
 
 let nodePlugin: NodeJsPlugin | null = null
 let installedBridge: DesktopBridge | undefined = undefined
@@ -79,7 +71,10 @@ export async function initMobileBridge(): Promise<void> {
     // 不 await start：设备实测其 Promise 在引擎拷贝完依赖树（~15-25s）后才 resolve，
     // 可超门限——await 会让门禁被它扣死（超时计时器建不起来，挂载永久悬挂）。
     // 就绪/超时全部由 waitForReadyOrTimeout 仲裁；start 失败立即降级。
-    nodePlugin.start({ env: { TMPDIR: NODE_TMPDIR } }).catch((err) => {
+    // 不传 env：TMPDIR 由插件原生按 context.getCacheDir() 设置（分身/多用户下各自沙盒），
+    // 渲染层硬编码绝对路径会在分身或工作资料下指向主用户目录而不可写；
+    // node 入口解析 TMPDIR 后覆写 os.tmpdir
+    nodePlugin.start().catch((err) => {
       console.error('[nextmusic] 内嵌服务启动调用失败', err)
       installMobileBridge('')
       readyResolve?.()
