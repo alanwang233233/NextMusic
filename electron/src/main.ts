@@ -4,11 +4,24 @@
  * 安全基线：contextIsolation + sandbox + 禁 nodeIntegration；协议处理器防路径穿越；
  * 外链一律走系统浏览器（deny 新窗口）；仅放行 media 权限（音频设备枚举需要）。
  */
-import { app, BrowserWindow, ipcMain, protocol, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  nativeImage,
+  powerSaveBlocker,
+  protocol,
+  session,
+  shell,
+  systemPreferences,
+} from 'electron'
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { startApiServer, probeFreePort } from './apiServer'
 import { registerAuthStoreIpc } from './authStore'
+import { MediaController, type DesktopMediaState } from './mediaController'
+import { nextIconDataUrl, pauseIconDataUrl, playIconDataUrl, prevIconDataUrl } from './mediaIcons'
 
 /** app 协议承载 dist 静态资源（standard+secure 使其成为安全上下文，fetch/媒体可用）；必须 ready 前注册 */
 protocol.registerSchemesAsPrivileged([
@@ -79,6 +92,51 @@ function serveDist(request: Request): Promise<Response> {
 
 let mainWindow: BrowserWindow | null = null
 let quitting = false
+// 媒体控制单例（整个 app 生命周期，不在 createWindow 内重复创建）
+let mediaController: MediaController | null = null
+let latestMediaState: DesktopMediaState = { hasTrack: false, playing: false, canPrev: false, canNext: false }
+
+/** 向当前可用窗口发送媒体命令（媒体键 / Windows 缩略图按钮） */
+function sendMediaCommand(command: string): void {
+  const win = mainWindow
+  if (win && !win.isDestroyed()) win.webContents.send('desktop:media-command', command)
+}
+
+/** Windows 任务栏缩略图按钮：有曲目展示 上一首/播放暂停/下一首，无曲目清空；其余平台不处理 */
+function syncThumbar(): void {
+  if (process.platform !== 'win32') return
+  const win = mainWindow
+  if (!win || win.isDestroyed()) return
+  try {
+    const state = latestMediaState
+    if (!state.hasTrack) {
+      win.setThumbarButtons([])
+      return
+    }
+    win.setThumbarButtons([
+      {
+        tooltip: '上一首',
+        icon: nativeImage.createFromDataURL(prevIconDataUrl),
+        flags: state.canPrev ? ['enabled'] : ['disabled'],
+        click: () => sendMediaCommand('prev'),
+      },
+      {
+        tooltip: state.playing ? '暂停' : '播放',
+        icon: nativeImage.createFromDataURL(state.playing ? pauseIconDataUrl : playIconDataUrl),
+        flags: ['enabled'],
+        click: () => sendMediaCommand('toggle'),
+      },
+      {
+        tooltip: '下一首',
+        icon: nativeImage.createFromDataURL(nextIconDataUrl),
+        flags: state.canNext ? ['enabled'] : ['disabled'],
+        click: () => sendMediaCommand('next'),
+      },
+    ])
+  } catch {
+    // 窗口销毁过程中设置缩略图按钮可能抛错，忽略
+  }
+}
 
 // 打包后图标随 dist 进 asar；开发模式（desktop:dev 只起 vite dev server，不产出 dist）回退仓库 assets
 const windowIcon = app.isPackaged
@@ -99,10 +157,14 @@ function createWindow(mainApiBase: string): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // 最小化/隐藏窗口时不节流渲染层（避免切歌、预载与定时对表被降频）
+      backgroundThrottling: false,
       additionalArguments: [`${MAIN_API_BASE_FLAG}${mainApiBase}`],
     },
   })
   mainWindow = win
+  // 窗口重建时若仍有曲目（如 macOS 关窗隐藏后重新激活）立即同步缩略图按钮
+  if (latestMediaState.hasTrack) syncThumbar()
 
   // 外链一律走系统浏览器（含 SettingsView target=_blank 与下载 external 回退）
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -130,7 +192,10 @@ function createWindow(mainApiBase: string): void {
     // 必须加载根路径：历史模式路由读 pathname，加载 /index.html 会命中 404 兜底路由（页面不存在）
     void win.loadURL('app://nextmusic/')
   }
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    win.show()
+    syncThumbar()
+  })
   // mac 关窗隐藏到后台（音乐继续播放），菜单栏/Dock 重新激活时显示
   win.on('close', (event) => {
     if (process.platform === 'darwin' && !quitting) {
@@ -155,6 +220,33 @@ app.on('second-instance', focusExistingWindow)
 app.whenReady().then(async () => {
   protocol.handle('app', serveDist)
   registerAuthStoreIpc()
+
+  // 媒体控制：全局媒体键（按曲目动态注册）、防休眠、Windows 缩略图按钮；IPC 仅注册一次
+  mediaController = new MediaController({
+    globalShortcut,
+    powerSaveBlocker,
+    // macOS 未授权辅助功能时不注册全局媒体键（不弹授权窗），交给 Chromium mediaSession
+    canRegisterGlobalShortcuts: () =>
+      process.platform !== 'darwin' || systemPreferences.isTrustedAccessibilityClient(false),
+    onStateChange: (state) => {
+      latestMediaState = state
+      syncThumbar()
+    },
+    onCommand: (command) => sendMediaCommand(command),
+    logWarn: (message) => console.warn('[nextmusic]', message),
+  })
+
+  ipcMain.on('desktop:media-state', (_event, payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return
+    const p = payload as Record<string, unknown>
+    if (typeof p.hasTrack !== 'boolean' || typeof p.playing !== 'boolean') return
+    mediaController?.update({
+      hasTrack: p.hasTrack,
+      playing: p.playing,
+      canPrev: p.canPrev !== false,
+      canNext: p.canNext !== false,
+    })
+  })
 
   ipcMain.handle('desktop:set-general-unblock', (_event, enabled: unknown) => {
     process.env.ENABLE_GENERAL_UNBLOCK = enabled === true ? 'true' : 'false'
@@ -183,6 +275,12 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   quitting = true
+})
+
+// 退出时注销全局媒体键、停止防休眠并按无曲目状态清空任务栏缩略图按钮
+app.on('will-quit', () => {
+  mediaController?.dispose()
+  mediaController = null
 })
 
 app.on('window-all-closed', () => {

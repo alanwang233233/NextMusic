@@ -34,4 +34,14 @@ contextBridge.exposeInMainWorld('nextmusicDesktop', {
   setGeneralUnblock: (enabled: boolean) => ipcRenderer.invoke('desktop:set-general-unblock', enabled),
   // 渲染层必须传 JSON 字符串（reactive Proxy 过不了 contextBridge 克隆），主进程侧再校验
   setPersistedAuth: (raw: string) => ipcRenderer.invoke('desktop:auth-set', raw),
+  // 媒体状态同步到主进程（全局媒体键 / Windows 任务栏缩略按钮 / 防休眠）；校验在 main 侧
+  updateMediaState: (state: { hasTrack: boolean; playing: boolean; canPrev: boolean; canNext: boolean }) => {
+    ipcRenderer.send('desktop:media-state', state)
+  },
+  // 主进程媒体命令（媒体键 / 缩略图按钮）回调；不返回函数，避免依赖 contextBridge 返回值代理
+  onMediaCommand: (callback: (command: string, payload?: { positionMs?: number }) => void) => {
+    ipcRenderer.on('desktop:media-command', (_event, command: string, payload?: { positionMs?: number }) =>
+      callback(command, payload),
+    )
+  },
 })
