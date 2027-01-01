@@ -83,25 +83,31 @@ export class PlayerEngine {
   private advanceTimer: number | undefined
   /** 预缓存命中的地址（本次播放的第 0 步） */
   private preloadedFirst: UrlResolution | null = null
+  /** 用户主动暂停标记：暂停期间异步解析/媒体事件不得起播或推进降级链 */
+  private userPaused = false
 
   constructor(callbacks: EngineCallbacks) {
     this.callbacks = callbacks
     this.audio = new Audio()
     this.audio.preload = 'auto'
     this.audio.addEventListener('error', () => {
-      // 旧歌曲/旧尝试残留的 error 事件不应推进当前的降级链
-      if (!this.isEventForCurrentAttempt()) return
+      // 旧歌曲/旧尝试残留的 error 事件、或用户暂停期间不应推进当前的降级链
+      if (this.userPaused || !this.isEventForCurrentAttempt()) return
       this.requestAdvance('音频加载失败')
     })
     this.audio.addEventListener('loadedmetadata', () => {
-      if (!this.isEventForCurrentAttempt()) return
+      if (this.userPaused || !this.isEventForCurrentAttempt()) return
       const duration = this.audio.duration
       if (Number.isFinite(duration) && this.currentSong && isTooShort(this.currentSong.duration, duration)) {
         this.advance('音源时长过短（试听片段）')
       }
     })
     this.audio.addEventListener('playing', () => this.onPlaybackResumed())
-    this.audio.addEventListener('canplay', () => this.onPlaybackResumed())
+    this.audio.addEventListener('canplay', () => {
+      // 数据就绪只清缓冲，不代表真正开始播放（暂停期间或自动播放被拒时也会派发 canplay）
+      if (!this.isEventForCurrentAttempt()) return
+      this.callbacks.onBufferingChange?.(false)
+    })
     this.audio.addEventListener('pause', () => this.callbacks.onPaused())
     this.audio.addEventListener('ended', () => this.callbacks.onEnded())
     this.audio.addEventListener('waiting', () => {
@@ -143,6 +149,7 @@ export class PlayerEngine {
    */
   async play(song: Song, level: string, preloaded?: UrlResolution): Promise<void> {
     const myToken = ++this.token
+    this.userPaused = false
     this.currentSong = song
     this.level = level
     this.preloadedFirst = preloaded ?? null
@@ -182,6 +189,8 @@ export class PlayerEngine {
       this.callbacks.onResolved(resolution)
       this.pendingUrl = resolution.url
       this.audio.src = resolution.url
+      // 解析期间用户已暂停（或切歌）：只挂 src 不起播，等待 resume() 或新歌接管
+      if (token !== this.token || this.userPaused) return
       await this.audio.play().catch((err: DOMException) => {
         // 自动播放策略拒绝不属于音源问题：保留已加载的 src，等待用户交互后再播
         if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
@@ -212,6 +221,7 @@ export class PlayerEngine {
 
   /** 当前尝试失败，推进到下一步 */
   private advance(reason: string): void {
+    if (this.userPaused) return
     if (this.chainIndex >= this.chain.length - 1) {
       if (this.failedToken !== this.token) {
         this.failedToken = this.token
@@ -224,12 +234,28 @@ export class PlayerEngine {
     void this.runChain(token, reason)
   }
 
-  togglePlay(): void {
-    if (this.audio.paused) {
-      void this.audio.play().catch(() => undefined)
-    } else {
-      this.audio.pause()
+  /** 幂等暂停：置 userPaused 并取消待执行的链路推进，阻止异步解析恢复后起播 */
+  pause(): void {
+    this.userPaused = true
+    window.clearTimeout(this.advanceTimer)
+    this.audio.pause()
+  }
+
+  /** 幂等恢复：尚未解析出地址则重新走链路，已挂 src 则直接起播当前曲 */
+  resume(): void {
+    this.userPaused = false
+    if (this.currentSong && !this.pendingUrl) {
+      void this.play(this.currentSong, this.level, this.preloadedFirst ?? undefined)
+      return
     }
+    void this.audio.play().catch((err: DOMException) => {
+      if (err && err.name === 'NotAllowedError') this.callbacks.onPaused()
+    })
+  }
+
+  togglePlay(): void {
+    if (this.audio.paused) this.resume()
+    else this.pause()
   }
 
   seek(ms: number): void {

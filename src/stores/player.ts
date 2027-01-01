@@ -209,6 +209,27 @@ export const usePlayerStore = defineStore('player', {
       getEngine(engineCallbacksForStore()).togglePlay()
     },
 
+    /** 外部媒体控制（通知栏/耳机/锁屏）暂停：幂等 */
+    pause() {
+      if (!this.hasCurrent) return
+      getEngine(engineCallbacksForStore()).pause()
+      this.playing = false
+      this.loading = false
+    },
+
+    /** 外部媒体控制恢复播放：幂等 */
+    resume() {
+      if (!this.hasCurrent) return
+      this.loading = true
+      getEngine(engineCallbacksForStore()).resume()
+    },
+
+    /** 外部媒体控制拖动进度（毫秒）：非法值忽略 */
+    seekToMs(ms: number) {
+      if (!this.hasCurrent || !Number.isFinite(ms)) return
+      getEngine(engineCallbacksForStore()).seek(Math.max(0, ms))
+    },
+
     next(auto = false) {
       if (!this.queue.length) return
       let target: number

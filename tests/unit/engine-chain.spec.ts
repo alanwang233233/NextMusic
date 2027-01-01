@@ -62,6 +62,7 @@ class FakeAudio {
   playAttempts = 0
   play(): Promise<void> {
     this.playAttempts++
+    this.paused = false
     return Promise.resolve()
   }
 
@@ -420,5 +421,65 @@ describe('PlayerEngine 缓冲状态', () => {
     fakeAudio.dispatch('waiting')
     // play() 已重置 buffering 状态，残留事件不应改动
     expect(ctx.buffering.at(-1)).toBe(false)
+  })
+})
+
+describe('PlayerEngine 幂等暂停/恢复与加载期取消', () => {
+  beforeEach(() => {
+    FakeAudio.instances = []
+    vi.stubGlobal('Audio', FakeAudio as unknown as typeof Audio)
+    resetEngineForTest()
+    unblockEnabledMock.mockReturnValue(false)
+    fetchSongDirectUrlMock.mockReset().mockResolvedValue(JSON_FULL)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('play 发起后立即 pause：异步解析恢复时只挂 src 不调用 audio.play，resume 后起播当前曲', async () => {
+    const { callbacks } = makeCallbacks()
+    const onPlaying = vi.fn()
+    const engine = new PlayerEngine({ ...callbacks, onPlaying })
+    const fakeAudio = engine.audio as unknown as FakeAudio
+    const playPromise = engine.play(song, 'exhigh')
+    engine.pause()
+    await playPromise
+    expect(fakeAudio.playAttempts).toBe(0)
+    expect(fakeAudio.src).toContain('/song/url/v1/302')
+    engine.resume()
+    expect(fakeAudio.playAttempts).toBe(1)
+    expect(onPlaying).not.toHaveBeenCalled() // 未派发 playing 事件不回调
+  })
+
+  it('userPaused 期间 canplay 只清缓冲不回调 onPlaying，error/试听不推进链路', async () => {
+    const onPlaying = vi.fn()
+    const base = makeCallbacks()
+    const engine = new PlayerEngine({ ...base.callbacks, onPlaying })
+    const fakeAudio = engine.audio as unknown as FakeAudio
+    await engine.play(song, 'exhigh')
+    const srcBefore = fakeAudio.src
+    engine.pause()
+    fakeAudio.currentSrc = srcBefore
+    fakeAudio.duration = 5 // 若误判试听会推进到 JSON 直链
+    fakeAudio.dispatch('loadedmetadata')
+    fakeAudio.dispatch('canplay')
+    fakeAudio.dispatch('error')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onPlaying).not.toHaveBeenCalled()
+    expect(fetchSongDirectUrlMock).not.toHaveBeenCalled()
+    expect(base.failed).toHaveLength(0)
+    expect(fakeAudio.src).toBe(srcBefore)
+  })
+
+  it('playing 时 togglePlay 调 pause，未 playing 时调 resume', async () => {
+    const engine = new PlayerEngine(makeCallbacks().callbacks)
+    const fakeAudio = engine.audio as unknown as FakeAudio
+    await engine.play(song, 'exhigh')
+    const before = fakeAudio.playAttempts
+    fakeAudio.paused = false
+    engine.togglePlay()
+    expect(fakeAudio.paused).toBe(true)
+    engine.togglePlay()
+    expect(fakeAudio.playAttempts).toBe(before + 1)
   })
 })

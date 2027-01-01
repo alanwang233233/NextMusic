@@ -16,6 +16,8 @@ vi.mock('@/player/engine', async (importOriginal) => {
 const fakeEngine = {
   play: vi.fn(async () => undefined),
   togglePlay: vi.fn(),
+  pause: vi.fn(),
+  resume: vi.fn(),
   seek: vi.fn(),
   setVolume: vi.fn(),
 }
@@ -479,5 +481,28 @@ describe('player store', () => {
     )
     preloadTakeKeep.mockReturnValue(null)
     preloadPeek.mockReturnValue(null)
+  })
+
+  it('pause/resume/seekToMs 调用引擎对应方法，无曲目时不调用', () => {
+    const player = usePlayerStore()
+    player.pause()
+    player.resume()
+    player.seekToMs(1000)
+    expect(fakeEngine.pause).not.toHaveBeenCalled()
+    expect(fakeEngine.resume).not.toHaveBeenCalled()
+    expect(fakeEngine.seek).not.toHaveBeenCalled()
+    player.playQueue([makeSong(1)], 0)
+    player.playing = true
+    player.loading = true
+    player.pause()
+    expect(fakeEngine.pause).toHaveBeenCalledTimes(1)
+    expect(player.playing).toBe(false)
+    expect(player.loading).toBe(false)
+    player.resume()
+    expect(fakeEngine.resume).toHaveBeenCalledTimes(1)
+    player.seekToMs(2500)
+    expect(fakeEngine.seek).toHaveBeenCalledWith(2500)
+    player.seekToMs(Number.NaN)
+    expect(fakeEngine.seek).toHaveBeenCalledTimes(1)
   })
 })
