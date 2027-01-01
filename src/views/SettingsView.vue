@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
 import { getDesktopBridge } from '@/utils/desktop'
+import { openAndroidBatteryOptimizationSettings } from '@/utils/androidMedia'
 import { useAudioOutput } from '@/composables/useAudioOutput'
 import { QUALITY_LEVELS, REPO_URL } from '@/config/constants'
 import SectionHeader from '@/components/ui/SectionHeader.vue'
@@ -51,6 +52,17 @@ function resetMainApi(): void {
 
 function toggleUnblock(): void {
   settings.setGeneralUnblock(!settings.generalUnblock)
+}
+
+/** 打开系统电池优化设置页；未能打开时给出可手动操作的提示，异常不得冒泡到点击事件 */
+async function openBatterySettings(): Promise<void> {
+  let ok = false
+  try {
+    ok = await openAndroidBatteryOptimizationSettings()
+  } catch {
+    ok = false
+  }
+  if (!ok) toast.info('请在系统设置中将本应用的电池优化设为无限制')
 }
 </script>
 
@@ -146,6 +158,19 @@ function toggleUnblock(): void {
           </button>
           <p v-if="audioDevices.length === 0" class="px-2 py-1 text-xs text-zinc-500">未枚举到音频输出设备</p>
         </div>
+        <!-- 后台播放与省电（安卓专属） -->
+        <button
+          v-if="platform === 'android'"
+          class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition hover:bg-zinc-800/60"
+          data-testid="battery-optimization-settings"
+          @click="openBatterySettings"
+        >
+          <span class="min-w-0 text-left">
+            <span class="block text-zinc-300">后台播放与省电</span>
+            <span class="mt-0.5 block text-xs text-zinc-500">部分厂商 ROM 需将本应用设为电池优化“无限制”，锁屏后才能稳定播放</span>
+          </span>
+          <AppIcon name="chevron-right" :size="15" class="shrink-0 text-zinc-500" />
+        </button>
         <!-- 主 API -->
         <div class="px-4 py-3">
           <div class="mb-2 text-sm text-zinc-400">主 API</div>

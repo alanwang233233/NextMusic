@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 import SettingsView from '@/views/SettingsView.vue'
 import { useSettingsStore } from '@/stores/settings'
+import { useToastStore } from '@/stores/toast'
 import { useAudioOutput } from '@/composables/useAudioOutput'
 import { QUALITY_LEVELS, REPO_URL } from '@/config/constants'
 
@@ -13,6 +14,14 @@ vi.mock('@/composables/useAudioOutput', () => ({
   AUDIO_OUTPUT_STORAGE_KEY: 'nextmusic.audioOutput',
   useAudioOutput: vi.fn(),
 }))
+
+const androidMediaMock = vi.hoisted(() => ({
+  openBattery: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+}))
+vi.mock('@/utils/androidMedia', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/androidMedia')>()
+  return { ...actual, openAndroidBatteryOptimizationSettings: androidMediaMock.openBattery }
+})
 
 function stubBridge(mainApiBase = 'http://127.0.0.1:34567', platform?: 'desktop' | 'android'): void {
   ;(globalThis as Record<string, unknown>).nextmusicDesktop = {
@@ -170,5 +179,65 @@ describe('SettingsView 桌面板块', () => {
     const section = wrapper.find('[data-testid="desktop-section"]')
     expect(section.text()).toContain('桌面版')
     expect(wrapper.find('[data-testid="audio-device-default"]').exists()).toBe(true)
+  })
+})
+
+describe('SettingsView 安卓省电入口', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    delete (globalThis as Record<string, unknown>).nextmusicDesktop
+    androidMediaMock.openBattery.mockClear().mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    delete (globalThis as Record<string, unknown>).nextmusicDesktop
+  })
+
+  it('安卓桥下渲染省电入口，点击调用原生打开电池优化设置', async () => {
+    stubBridge('http://127.0.0.1:34567', 'android')
+    const wrapper = mount(SettingsView)
+    const entry = wrapper.find('[data-testid="battery-optimization-settings"]')
+    expect(entry.exists()).toBe(true)
+    expect(entry.text()).toContain('电池优化')
+    expect(entry.text()).toContain('后台')
+
+    await entry.trigger('click')
+    await flushPromises()
+    expect(androidMediaMock.openBattery).toHaveBeenCalledTimes(1)
+    expect(useToastStore().items).toHaveLength(0)
+  })
+
+  it('打开失败（resolve false）时提示 toast 且不抛错', async () => {
+    stubBridge('http://127.0.0.1:34567', 'android')
+    androidMediaMock.openBattery.mockResolvedValueOnce(false)
+    const wrapper = mount(SettingsView)
+    await wrapper.find('[data-testid="battery-optimization-settings"]').trigger('click')
+    await flushPromises()
+    expect(androidMediaMock.openBattery).toHaveBeenCalledTimes(1)
+    expect(useToastStore().items.some((t) => t.message.includes('电池优化'))).toBe(true)
+  })
+
+  it('原生调用 reject 时安全提示且不抛错', async () => {
+    stubBridge('http://127.0.0.1:34567', 'android')
+    androidMediaMock.openBattery.mockRejectedValueOnce(new Error('打开设置失败'))
+    const wrapper = mount(SettingsView)
+    await wrapper.find('[data-testid="battery-optimization-settings"]').trigger('click')
+    await flushPromises()
+    expect(androidMediaMock.openBattery).toHaveBeenCalledTimes(1)
+    expect(useToastStore().items.some((t) => t.message.includes('电池优化'))).toBe(true)
+  })
+
+  it('桌面桥与纯 Web（无桥接）不渲染省电入口', () => {
+    stubBridge()
+    stubAudioOutput()
+    const desktopWrapper = mount(SettingsView)
+    expect(desktopWrapper.find('[data-testid="battery-optimization-settings"]').exists()).toBe(false)
+    desktopWrapper.unmount()
+
+    delete (globalThis as Record<string, unknown>).nextmusicDesktop
+    const webWrapper = mount(SettingsView)
+    expect(webWrapper.find('[data-testid="battery-optimization-settings"]').exists()).toBe(false)
+    expect(webWrapper.find('[data-testid="desktop-section"]').exists()).toBe(false)
   })
 })
